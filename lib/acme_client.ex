@@ -50,7 +50,7 @@ defmodule AcmeClient do
 
   @type headers :: list({binary(), binary()})
 
-  @rate_limit_id "http"
+  @rate_limit_id "acme_client"
   @rate_limit_scale 1000
   # @rate_limit_limit 5
   @rate_limit_limit 10

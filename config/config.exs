@@ -1,10 +1,19 @@
 import Config
 
-# config :acme_client,
-#   ecto_repos: [AcmeClient.Repo]
-
-# config :acme_client, AcmeClient.Repo,
-#   database: Path.join(System.get_env("ACME_CLIENT_STATE_DIR", "/var/lib/acme-client"), "acme-client.db")
+config :acme_client,
+  # Session defaults
+  # Production ACME server URL
+  directory_url: "https://acme-v02.api.letsencrypt.org/directory",
+  # Staging is `https://acme-staging-v02.api.letsencrypt.org/directory`
+  # Cached result of calling `directory/0` to avoid unnecessary requests to the ACME server
+  # directory: 
+  # account_kid: 
+  # account_key: 
+  # Name of ExRated bucket
+  rate_limit_id: "acme_client",
+  # Rate limit requests to server to 10 requests per 1000 ms (1 sec)
+  rate_limit_limit: 10,
+  rate_limit_scale: 1000
 
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",

@@ -23,6 +23,7 @@ env_config = [
   {"ACME_CLIENT_ACCOUNT_KEY", :acme_client, :account_key},
   {"ACME_CLIENT_ACCOUNT_KID", :acme_client, :account_kid},
   {"ACME_CLIENT_DIRECTORY_URL", :acme_client, :directory_url},
+  {"ACME_CLIENT_RATE_LIMIT_ID", :acme_client, :rate_limit_id},
   {"ACME_CLIENT_RATE_LIMIT_LIMIT", :acme_client, :rate_limit_limit},
   {"ACME_CLIENT_RATE_LIMIT_SCALE", :acme_client, :rate_limit_scale},
   {"BUGSNAG_API_KEY", :string, :bugsnag, :api_key},
