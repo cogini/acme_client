@@ -3,6 +3,9 @@ defmodule AcmeClient.Crypto do
   Cryptography functions for certificates.
   """
 
+  # Private keys use :public_key types, not X509.PrivateKey.t(): in x509 0.9.2
+  # that type references :public_key.ec_private_key/0, which OTP 29 removed.
+
   @doc ~S"""
   Convenience function to create Certificate Signing Request and RSA private key for domain.
 
@@ -44,7 +47,7 @@ defmodule AcmeClient.Crypto do
     private_key = AcmeClient.Crypto.new_private_key(2048)
     csr = AcmeClient.Crypto.new_csr(["example.com", "*.example.com"], private_key)
   """
-  @spec new_csr([binary()], X509.PrivateKey.t()) :: X509.CSR.t()
+  @spec new_csr([binary()], :public_key.private_key(), keyword()) :: X509.CSR.t()
   def new_csr(domains, private_key, opts \\ []) do
     subject = opts[:subject] || {:rdnSequence, []}
 
@@ -64,7 +67,7 @@ defmodule AcmeClient.Crypto do
   ## Examples
     private_key = AcmeClient.Crypto.new_private_key(2048)
   """
-  @spec new_private_key(non_neg_integer()) :: X509.PrivateKey.t()
+  @spec new_private_key(non_neg_integer()) :: :public_key.rsa_private_key()
   def new_private_key(size), do: X509.PrivateKey.new_rsa(size)
 
   @doc ~S"""
@@ -76,7 +79,7 @@ defmodule AcmeClient.Crypto do
   ## Examples
     private_key_pem = AcmeClient.Crypto.private_key_to_pem(private_key)
   """
-  @spec private_key_to_pem(X509.PrivateKey.t()) :: binary()
+  @spec private_key_to_pem(:public_key.private_key()) :: binary()
   def private_key_to_pem(private_key) do
     private_key
     |> X509.PrivateKey.to_pem()
