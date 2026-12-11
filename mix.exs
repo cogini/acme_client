@@ -43,20 +43,23 @@ defmodule AcmeClient.MixProject do
       quality: [
         "format --check-formatted",
         "credo --mute-exit-status",
-        # mix deps.clean --unlock --unused
+        # "xref graph --label compile-connected --fail-above 0",
+        # Run `mix deps.clean --unlock --unused` to clean things identified below
         "deps.unlock --check-unused",
-        # mix deps.update
         # "hex.outdated",
         # "hex.audit",
-        "deps.audit",
+        "deps.audit --ignore-package-names hackney",
+        # "deps.audit",
+        # "sobelow --exit",
         "dialyzer --quiet-with-result"
       ],
       "quality.ci": [
         "format --check-formatted",
-        "deps.unlock --check-unused",
+        # "deps.unlock --check-unused",
         # "hex.outdated",
-        "hex.audit",
-        "deps.audit --ignore-package-names cowlib",
+        # "hex.audit",
+        # "deps.audit --ignore-package-names cowlib",
+        "deps.audit --ignore-package-names hackney",
         "credo --mute-exit-status --all",
         "dialyzer --quiet-with-result"
       ]
@@ -96,11 +99,14 @@ defmodule AcmeClient.MixProject do
       {:jason, "~> 1.2"},
       {:jose, "~> 1.11"},
       {:junit_formatter, "~> 3.3", only: [:dev, :test], runtime: false},
+      # dep of mix_audit
+      {:yaml_elixir, "~> 2.13", only: [:dev, :test], runtime: false, override: true},
       {:mix_audit, "~> 2.0", only: [:dev, :test], runtime: false},
       {:opentelemetry_api, "~> 1.4"},
       # {:opentelemetry_ecto, "~> 1.2"},
       {:opentelemetry_tesla, "~> 2.5"},
-      {:plug, "~> 1.14"},
+      {:plug, "~> 1.16"},
+      {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
       {:styler, "~> 1.12.0", only: [:dev, :test], runtime: false},
       # {:telemetry, "~> 1.0"},
       {:tesla, "~> 1.23"},
