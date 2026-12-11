@@ -198,7 +198,7 @@ For HTTP, the ACME service makes an HTTP request to your web server at a "well k
 verifying that the response is there.
 
 ```
-http://example.com/.well-known/acme-challenge/<response>
+http://example.com/.well-known/acme-challenge/<request>
 ```
 
 For DNS validation, get the `dns-01` responses in DNS format, then create DNS `TXT` records.
