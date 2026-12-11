@@ -13,4 +13,12 @@ config :logger, :default_formatter,
 config :logger,
   level: :info
 
+# Configure Tesla logging
+config :tesla, Tesla.Middleware.Logger, debug: false
+
+# Logging configuration is evaluated at compile time, so Tesla must be
+# recompiled for the above configuration to take effect:
+#   mix deps.clean --build tesla
+#   mix deps.compile tesla
+
 import_config "#{config_env()}.exs"

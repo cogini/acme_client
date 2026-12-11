@@ -18,11 +18,18 @@ config :acme_client,
 
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
-  metadata: [:file, :line]
+  metadata: [:pid, :file, :line]
 
-config :tesla, adapter: Tesla.Adapter.Hackney
+config :logger,
+  level: :info,
+  always_evaluate_messages: true
 
-# config :tesla, Tesla.Middleware.Logger, debug: false
+# config :tesla, adapter: Tesla.Adapter.Hackney
+config :tesla, :adapter, Tesla.Adapter.Mint
+
+# Configure Tesla logging
+config :tesla, Tesla.Middleware.Logger, debug: true
+
 # Logging configuration is evaluated at compile time, so Tesla must be
 # recompiled for the configuration to take effect:
 #   mix deps.clean --build tesla
