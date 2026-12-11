@@ -15,11 +15,11 @@ defmodule AcmeClient.MixProject do
           :ex_unit,
           :mix,
           :public_key
-        ]
+        ],
         # plt_add_deps: true,
         # flags: ["-Werror_handling", "-Wrace_conditions"],
         # flags: ["-Wunmatched_returns", :error_handling, :race_conditions, :underspecs],
-        # ignore_warnings: "dialyzer.ignore-warnings"
+        ignore_warnings: ".dialyzer_ignore.exs"
       ],
       docs: docs(),
       elixir: "~> 1.20",
