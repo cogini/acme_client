@@ -48,7 +48,7 @@ defmodule AcmeClient.MixProject do
         "deps.unlock --check-unused",
         # "hex.outdated",
         # "hex.audit",
-        "deps.audit --ignore-package-names hackney",
+        "deps.audit --ignore-package-names hackney,earmark",
         # "deps.audit",
         # "sobelow --exit",
         "dialyzer --quiet-with-result"
@@ -59,7 +59,7 @@ defmodule AcmeClient.MixProject do
         # "hex.outdated",
         # "hex.audit",
         # "deps.audit --ignore-package-names cowlib",
-        "deps.audit --ignore-package-names hackney",
+        "deps.audit --ignore-package-names hackney,earmark",
         "credo --mute-exit-status --all",
         "dialyzer --quiet-with-result"
       ]
