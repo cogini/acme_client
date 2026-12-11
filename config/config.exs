@@ -13,7 +13,8 @@ config :logger, :default_formatter,
 config :logger,
   level: :info
 
-# Configure Tesla logging
+config :tesla, :adapter, Tesla.Adapter.Mint
+
 config :tesla, Tesla.Middleware.Logger, debug: false
 
 # Logging configuration is evaluated at compile time, so Tesla must be
