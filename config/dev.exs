@@ -3,8 +3,6 @@ import Config
 config :acme_client,
   # Staging ACME server URL
   directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory"
-  # account_key: System.get_env("ACME_CLIENT_ACCOUNT_KEY"),
-  # account_kid: System.get_env("ACME_CLIENT_ACCOUNT_KID")
 
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
