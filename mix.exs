@@ -127,8 +127,7 @@ defmodule AcmeClient.MixProject do
       licenses: ["Apache-2.0"],
       links: %{
         "Changelog" =>
-          "#{@github}/blob/#{@version}/CHANGELOG.md##{String.replace(@version,
-            ".", "")}",
+          "#{@github}/blob/#{@version}/CHANGELOG.md##{String.replace(@version, ".", "")}",
         "GitHub" => @github
       }
     ]
@@ -150,5 +149,4 @@ defmodule AcmeClient.MixProject do
       source_url_pattern: "#{@github}/blob/master/%{path}#L%{line}"
     ]
   end
-
 end
