@@ -236,7 +236,7 @@ For HTTP validation, you can use the provided plug to serve the requests from a 
 Add `AcmeClient.Plug` to your Phoenix Endpoint.
 
 ```elixir
-plug AcmeClient.Plug, /var/lib/foo/acme-client/http_challenge_responses.bert
+plug AcmeClient.Plug, /var/lib/foo/acme-client/http_challenge_responses.json
 ```
 
 TODO:
