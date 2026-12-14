@@ -98,7 +98,6 @@ defmodule AcmeClient.MixProject do
       {:ex_rated, "~> 2.1"},
       {:excoveralls, "~> 0.18.0", only: [:dev, :test], runtime: false},
       {:idna, "~> 8.0", override: true},
-      # {:hackney, "~> 1.17", only: [:dev, :test]},
       {:jason, "~> 1.2"},
       {:jose, "~> 1.11"},
       {:junit_formatter, "~> 3.3", only: [:dev, :test], runtime: false},
@@ -123,8 +122,8 @@ defmodule AcmeClient.MixProject do
     "Client for ACME certificate management protocol RFC8555"
   end
 
-  defp extra_applications(:dev), do: [:tools, :hackney]
-  defp extra_applications(:test), do: [:tools, :hackney]
+  defp extra_applications(:dev), do: [:tools]
+  defp extra_applications(:test), do: [:tools]
   defp extra_applications(_), do: []
 
   defp elixirc_paths(:dev), do: ["lib", "test/support"]
