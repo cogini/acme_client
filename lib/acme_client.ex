@@ -533,7 +533,7 @@ defmodule AcmeClient do
 
     case :inet_res.lookup(to_charlist(host), :in, :txt, opts) do
       [] ->
-        authorization
+        []
 
       values ->
         for [value | _rest] <- values, do: to_string(value)
