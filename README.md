@@ -24,13 +24,14 @@ end
 
 ## Usage
 
-One tricky thing about the ACME API is that it is paranoid about replay
-attacks. Every request that you make to the API needs to have a unique nonce.
-Every response from the API has a new nonce, passed in a header.
+The ACME API is paranoid about replay attacks. Every request that you make to
+the API needs to have a unique nonce. Every response from the API returns a new
+nonce in a header.
 
-First create a session, then call the `newNonce` API to get an initial
-nonce. Use that nonce when calling the API. Take the nonce from that API response
-and use it to call another API function, and so on.
+When interacting with the ACME server, first create a session, then call the `newNonce`
+API to get an initial nonce. Next, make a call to the API, specifying the
+initial nonce. That call will return a new nonce. Use that nonce on the next
+call to the API, and so on.
 
 Functions in this library keep track of the nonce in the session. Make a an API
 call with a session parameter, then use the returned session to make the next
@@ -38,19 +39,17 @@ call.
 
 ### Accounts
 
-Before making API calls, you first need to generate a cryptographic account key
-(`account_key`). You then create an account on the server, identified by an
-account key id, `account_kid`, a URL on the server.
+In order to make API calls, you need an account on the ACME service.
 
-Generate an account key:
+First, generate a cryptographic account key (`account_key`). 
 
 ```elixir
 {:ok, account_key} = AcmeClient.generate_account_key()
 ```
 
-The `account_key` is a struct. After generating it, you would normally save
-it as a secret for your app as a string. The following functions convert the
-struct to and from a binary string.
+The `account_key` is a struct (`JOSE.JWK.t()`). After generating it, save it as
+an application secret. The following functions convert the struct to and from a
+binary string.
 
 ```elixir
 # Convert key struct to string
@@ -61,7 +60,8 @@ account_key_bin = Application.get_env(:acme_client, :account_key)
 account_key = AcmeClient.binary_to_key(account_key_bin)
 ```
 
-Create an account on the ACME service:
+Next, create an account on the ACME service using that key.
+The API returns the key identifier, `account_kid`, a URL on the server.
 
 ```elixir
 session_opts = [
@@ -70,13 +70,18 @@ session_opts = [
   terms_of_service_agreed: true,
 ]
 
+# Create a session, specifying the account secret key
 {:ok, session} = AcmeClient.new_session(account_key: account_key)
+# Get an initial nonce from the ACME service
 {:ok, session} = AcmeClient.new_nonce(session)
+# Create a new account on the ACME service
 {:ok, session, account} = AcmeClient.new_account(session, session_opts)
 %{url: account_kid} = account
 ```
 
-Now save the `account_kid` URL as a config parameter for your app.
+Safe the `account_kid` URL as a config parameter for your app, e.g., in the app
+environment.
+
 
 ### Sessions
 
@@ -91,9 +96,7 @@ If you call it with no parameters, it reads them from the application environmen
 
 ```elixir
 config :acme_client,
-  directory_url:
-    System.get_env("ACME_CLIENT_DIRECTORY_URL") ||
-      "https://acme-staging-v02.api.letsencrypt.org/directory",
+  directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory",
   account_key: System.get_env("ACME_CLIENT_ACCOUNT_KEY"),
   account_kid: System.get_env("ACME_CLIENT_ACCOUNT_KID")
 
@@ -102,8 +105,9 @@ config :acme_client,
 
 ### Orders
 
-Call `AcmeClient.new_order/2` to create an "order" for a certificate, i.e., a new certificate.
-`account_key` and `account_kid` must be set in the session by calling `AcmeClient.create_session()`.
+Call `AcmeClient.new_order/2` to create an "order" for a certificate, i.e., a
+new certificate. `account_key` and `account_kid` must be set in the session by
+calling `AcmeClient.create_session()`.
 
 ```elixir
 {:ok, session, order} = AcmeClient.new_order(session, identifiers: ["example.com", "*.example.com"])
