@@ -44,6 +44,8 @@ defmodule AcmeClient.Plug do
     end
   end
 
+  def call(conn, _path), do: conn
+
   # Wrap :json.decode/1 to return success/error tuple
   defp decode_data(data) do
     responses = :json.decode(data)
