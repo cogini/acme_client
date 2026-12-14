@@ -789,6 +789,9 @@ defmodule AcmeClient.Poller do
     {domain, :missing}
   end
 
+  # If no name servers are specified, consider domain valid
+  def validate_ns(domain, [], _tries), do: {domain, :valid}
+
   def validate_ns(domain, valid_ns, tries) do
     case :inet_res.lookup(to_charlist(domain), :in, :ns) do
       [] ->
