@@ -60,22 +60,23 @@ defmodule AcmeClient do
 
   Sets up the Tesla client library, then makes an API call to the server's
   directory URL which maps standard names for operations to the specific URLs
-  on the server.
+  on the server and caches it in the session.
 
   Options:
 
   * directory_url: Server directory URL.
-                   Defaults to production server `https://acme-v02.api.letsencrypt.org/directory`,
+                   Defaults to Let's Encrypt production server `https://acme-v02.api.letsencrypt.org/directory`,
                    Staging is `https://acme-staging-v02.api.letsencrypt.org/directory`
 
-  * middleware: Tesla middlewares (optional)
+  * middleware: List of Tesla middlewares (optional)
   * adapter: Tesla adapter (optional)
   * account_key: ACME account key (optional)
   * account_kid: ACME account key id, a URL (optional)
-  * tesla_debug: Tesla session debugging (optional, default false)
+  * tesla_debug: Enable Tesla session debugging (optional boolean, default false)
 
   ## Examples
 
+    # First, generate an account key and create a new account, then create a session
     {:ok, account_key} = AcmeClient.generate_account_key()
     contact = "mailto:admin@example.com"
     {:ok, session, account} = AcmeClient.new_account(account_key: account_key, contact: contact)
@@ -114,6 +115,7 @@ defmodule AcmeClient do
       account_key: opts[:account_key],
       account_kid: opts[:account_kid],
       directory: opts[:directory],
+      # Let's Encrypt has rate limits which we enforce with ExRated
       rate_limit_id:
         opts[:rate_limit_id] || Application.get_env(@app, :rate_limit_id, @rate_limit_id),
       rate_limit_scale:
@@ -179,20 +181,21 @@ defmodule AcmeClient do
   end
 
   @doc ~S"""
-  Convenience function which creates a session configured from app environment.
+  Convenience function which creates a session configured from the app environment.
 
   Options:
-    * directory_url (optional)
+    * directory_url: Directory URL on ACME server (optional)
     * account_key: Account key (optional)
     * account_kid: Account key id URL (optional)
 
   If options are not specified, they are read from the environment, e.g.:
 
     config :acme_client,
-      directory_url:
-        System.get_env("ACME_CLIENT_DIRECTORY_URL") || "https://acme-staging-v02.api.letsencrypt.org/directory",
+      directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory",
       account_key: System.get_env("ACME_CLIENT_ACCOUNT_KEY"),
       account_kid: System.get_env("ACME_CLIENT_ACCOUNT_KID")
+      rate_limit_scale: 1000,
+      rate_limit_limit: 10
 
   ## Examples
 
@@ -235,13 +238,13 @@ defmodule AcmeClient do
   @doc ~S"""
   Perform POST-as-GET HTTP call.
 
-  This reads a URL from the server. Instead of using GET, it uses POST so that the
+  Read a URL from the server. It's eqivalent to HTTP GET, but uses POST so that the
   request has the proper signing and nonce.
 
   ## Examples
     {:ok, session, response} = AcmeClient.post_as_get(session, "https://acme-staging-v02.api.letsencrypt.org/acme/acct/123")
   """
-  @spec post_as_get(Session.t(), binary()) :: request_ret()
+  @spec post_as_get(Session.t(), String.t()) :: request_ret()
   def post_as_get(session, url, payload \\ "") do
     case ExRated.check_rate(
            session.rate_limit_id,
@@ -277,7 +280,7 @@ defmodule AcmeClient do
   end
 
   # TODO: use get_object instead
-  @spec get_order(Session.t(), binary()) :: object_ret()
+  @spec get_order(Session.t(), String.t()) :: object_ret()
   def get_order(session, url) do
     case post_as_get(session, url) do
       {:ok, session, result} ->
@@ -289,7 +292,7 @@ defmodule AcmeClient do
   end
 
   @doc "Convenience function to call URL and get result body map."
-  @spec get_object(Session.t(), binary()) :: object_ret()
+  @spec get_object(Session.t(), String.t()) :: object_ret()
   def get_object(session, url) do
     case post_as_get(session, url) do
       {:ok, session, result} ->
@@ -375,7 +378,11 @@ defmodule AcmeClient do
 
   @doc ~S"""
   Generate JWS cryptographic key for account.
+
+  Options:
+    * alg: Algorithm identifier, e.g., "ES256" (default), "RS256", "PS256"
   """
+  # TODO: check the algorithm identifiers
   @spec generate_account_key(keyword()) :: {:ok, JOSE.JWK.t()}
   def generate_account_key(opts \\ []) do
     alg = opts[:alg] || "ES256"
@@ -392,7 +399,7 @@ defmodule AcmeClient do
 
   Options:
     * account_key: Account key, from `generate_account_key/1`
-    * contact: Account owner contact(s), e.g. "mailto:jake@cogini.com", string
+    * contact: Account owner contact(s), e.g., "mailto:jake@cogini.com", string
                or array of strings.
     * terms_of_service_agreed: true (optional)
     * only_return_existing: true (optional)
@@ -575,20 +582,22 @@ defmodule AcmeClient do
   @doc ~S"""
   Create new order.
 
+  `account_key` and `account_kid` must be set in the session.
+
   Options:
 
-  * identifiers: domain(s), either binary value, type/value map, or list of binary values/maps
-  * not_before: datetime in RFC3339 (ISO8601) format (optional), not supported by Let's Encrypt
-  * not_after: datetime in RFC3339 (ISO8601) format (optional), not supported by Let's Encrypt
+  * identifiers: Domain(s), either binary value, type/value map, or list of binary values/maps
+  * not_before: Datetime in RFC3339 (ISO8601) format (optional), not supported by Let's Encrypt
+  * not_after: Datetime in RFC3339 (ISO8601) format (optional), not supported by Let's Encrypt
 
   The type/value map specifies the domain, e.g., `%{type: "dns", value: "example.com"}`
 
-  `account_key` and `account_kid` must be set in the session.
-
   On success, returns map where `url` is the URL of the created order and
-  `object` has its attributes. Make sure to keep track of the URL, or it may be
-  impossible to complete the order. The Let's Encrypt API does not support the
-  ability to get the outstanding orders for an acount, as specified in RFC8555.
+  `object` has its attributes.
+
+  Make sure to keep track of the URL, or it may be impossible to complete the
+  order. The Let's Encrypt API does not support the ability to get the
+  outstanding orders for an acount, as specified in RFC8555.
 
   ## Examples
     AcmeClient.new_order(session, identifiers: ["example.com", "*.example.com"])
@@ -630,6 +639,7 @@ defmodule AcmeClient do
       |> Map.new(map_opts)
       |> Jason.encode!()
 
+    # TODO: this hard codes ES256, should use account_key's algorithm
     protected = %{"alg" => "ES256", "kid" => kid, "nonce" => nonce, "url" => url}
     {_, body} = JOSE.JWS.sign(account_key, payload, protected)
 
@@ -811,12 +821,14 @@ defmodule AcmeClient do
   end
 
   @doc "Convert account_key struct to binary."
+  @spec key_to_binary(JOSE.JWK.t()) :: binary()
   def key_to_binary(key) do
     {_type, value} = JOSE.JWK.to_binary(key)
     value
   end
 
   @doc "Convert binary to account_key struct."
+  @spec binary_to_key(binary() | nil) :: JOSE.JWK.t()
   def binary_to_key(bin) do
     JOSE.JWK.from_binary(bin)
   end
