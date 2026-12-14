@@ -114,9 +114,12 @@ defmodule AcmeClient do
       account_key: opts[:account_key],
       account_kid: opts[:account_kid],
       directory: opts[:directory],
-      rate_limit_id: opts[:rate_limit_id] || Application.get_env(@app, :rate_limit_id, @rate_limit_id),
-      rate_limit_scale: opts[:rate_limit_scale] || Application.get_env(@app, :rate_limit_scale, @rate_limit_scale),
-      rate_limit_limit: opts[:rate_limit_limit] || Application.get_env(@app, :rate_limit_limit, @rate_limit_limit)
+      rate_limit_id:
+        opts[:rate_limit_id] || Application.get_env(@app, :rate_limit_id, @rate_limit_id),
+      rate_limit_scale:
+        opts[:rate_limit_scale] || Application.get_env(@app, :rate_limit_scale, @rate_limit_scale),
+      rate_limit_limit:
+        opts[:rate_limit_limit] || Application.get_env(@app, :rate_limit_limit, @rate_limit_limit)
     }
 
     if session.directory do
@@ -149,7 +152,12 @@ defmodule AcmeClient do
   @spec new_nonce(Session.t()) ::
           {:ok, Session.t()} | {:error, Session.t(), :throttled} | {:error, term()}
   def new_nonce(session) do
-    %{rate_limit_id: rate_limit_id, rate_limit_scale: rate_limit_scale, rate_limit_limit: rate_limit_limit} = session
+    %{
+      rate_limit_id: rate_limit_id,
+      rate_limit_scale: rate_limit_scale,
+      rate_limit_limit: rate_limit_limit
+    } = session
+
     case ExRated.check_rate(rate_limit_id, rate_limit_scale, rate_limit_limit) do
       {:ok, _count} ->
         url = session.directory["newNonce"]
