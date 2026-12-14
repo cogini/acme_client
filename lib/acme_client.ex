@@ -230,8 +230,7 @@ defmodule AcmeClient do
     with {:ok, session} <- new_session(session_opts),
          {:ok, session} <- new_nonce(session) do
       {:ok, session}
-    else
-      err -> err
+
     end
   end
 
