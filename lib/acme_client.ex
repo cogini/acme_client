@@ -274,7 +274,11 @@ defmodule AcmeClient do
             {:error, reason}
         end
 
-      {:error, _limit} ->
+      {:error, limit} ->
+        Logger.debug(
+          "Rate limit exceeded: #{limit} vs #{rate_limit_limit}/#{rate_limit_scale} ms"
+        )
+
         {:error, session, :throttled}
     end
   end
