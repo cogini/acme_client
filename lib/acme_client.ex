@@ -83,7 +83,7 @@ defmodule AcmeClient do
     {:ok, session} = AcmeClient.new_session(account_key: account_key, account_kid: account_kid)
     {:ok, session} = AcmeClient.new_nonce(session)
   """
-  @spec new_session(Keyword.t()) :: {:ok, Session.t()} | {:error, term()}
+  @spec new_session(keyword()) :: {:ok, Session.t()} | {:error, term()}
   def new_session(opts \\ []) do
     debug_opts =
       case Keyword.fetch(opts, :tesla_debug) do
@@ -189,7 +189,7 @@ defmodule AcmeClient do
 
     {:ok, session} = AcmeClient.create_session()
   """
-  @spec create_session(Keyword.t()) ::
+  @spec create_session(keyword()) ::
           {:ok, Session.t()} | {:error, Session.t(), :throttled} | {:error, term()}
   def create_session(opts \\ []) do
     key =
@@ -367,7 +367,7 @@ defmodule AcmeClient do
   @doc ~S"""
   Generate JWS cryptographic key for account.
   """
-  @spec generate_account_key(Keyword.t()) :: {:ok, JOSE.JWK.t()}
+  @spec generate_account_key(keyword()) :: {:ok, JOSE.JWK.t()}
   def generate_account_key(opts \\ []) do
     alg = opts[:alg] || "ES256"
     {:ok, JOSE.JWS.generate_key(%{"alg" => alg})}
@@ -401,7 +401,7 @@ defmodule AcmeClient do
     {:ok, session} = AcmeClient.new_nonce(session)
     {:ok, session, account} = AcmeClient.new_account(session, opts)
   """
-  @spec new_account(Session.t(), Keyword.t()) ::
+  @spec new_account(Session.t(), keyword()) ::
           {:ok, Session.t(), map()}
           | {:error, Session.t(), Tesla.Env.result()}
           | {:error, term()}
@@ -525,7 +525,7 @@ defmodule AcmeClient do
     "_acme-challenge." <> domain
   end
 
-  @spec dns_validate(map(), Keyword.t()) :: list(binary())
+  @spec dns_validate(map(), keyword()) :: list(binary())
   def dns_validate(authorization, opts \\ []) do
     %{"identifier" => identifier} = authorization
     host = dns_challenge_name(identifier)
@@ -540,7 +540,7 @@ defmodule AcmeClient do
   end
 
   @doc "Get TXT records for host or empty list on failure"
-  @spec dns_txt_records(binary(), Keyword.t()) :: list(binary())
+  @spec dns_txt_records(binary(), keyword()) :: list(binary())
   def dns_txt_records(host, opts \\ []) do
     case :inet_res.lookup(to_charlist(host), :in, :txt, opts) do
       [] ->
@@ -552,7 +552,7 @@ defmodule AcmeClient do
   end
 
   @doc "Get NS records for domain or empty list on failure"
-  @spec dns_ns_records(binary(), Keyword.t()) :: list(binary())
+  @spec dns_ns_records(binary(), keyword()) :: list(binary())
   def dns_ns_records(domain, opts \\ []) do
     case :inet_res.lookup(to_charlist(domain), :in, :ns, opts) do
       [] ->
@@ -584,7 +584,7 @@ defmodule AcmeClient do
   ## Examples
     AcmeClient.new_order(session, identifiers: ["example.com", "*.example.com"])
   """
-  @spec new_order(Session.t(), Keyword.t()) :: object_ret()
+  @spec new_order(Session.t(), keyword()) :: object_ret()
   def new_order(session, opts) do
     %{client: client, account_key: account_key, account_kid: kid, nonce: nonce} = session
     url = session.directory["newOrder"]
@@ -754,7 +754,7 @@ defmodule AcmeClient do
         ]
       }
   """
-  @spec create_client(Keyword.t()) :: Tesla.Client.t()
+  @spec create_client(keyword()) :: Tesla.Client.t()
   def create_client(opts \\ []) do
     base_url = opts[:base_url] || "https://acme-staging-v02.api.letsencrypt.org/directory"
     adapter = opts[:adapter]
@@ -824,7 +824,7 @@ defmodule AcmeClient do
 
   defp tesla_response({:error, reason}), do: {:error, %{status: 0, reason: reason}}
 
-  @spec request(client(), Session.t(), Keyword.t()) :: request_ret()
+  @spec request(client(), Session.t(), keyword()) :: request_ret()
   def request(client, session, options \\ []) do
     default_options = [
       method: :post,
