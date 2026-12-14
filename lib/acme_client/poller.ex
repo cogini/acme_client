@@ -420,10 +420,6 @@ defmodule AcmeClient.Poller do
               {:noreply, %{state | session: session, order: order},
                @rate_limit_times * state.poll_interval}
 
-            {:error, session, reason} ->
-              Logger.error("Error finalizing: #{inspect(reason)}")
-              {:noreply, %{state | session: session, order: order}, state.poll_interval}
-
             {:error,
              %{
                status: 403,
@@ -434,6 +430,10 @@ defmodule AcmeClient.Poller do
              }} ->
               Logger.warning("Already finalized")
               {:noreply, %{state | session: nil, order: order}, 0}
+
+            {:error, session, reason} ->
+              Logger.error("Error finalizing: #{inspect(reason)}")
+              {:noreply, %{state | session: session, order: order}, state.poll_interval}
 
             # %{
             #   "detail" =>
