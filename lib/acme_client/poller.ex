@@ -450,7 +450,7 @@ defmodule AcmeClient.Poller do
               #   ],
               #   "type" => "urn:ietf:params:acme:error:caa"
               # }
-              {:error, reason}
+            {:error, reason} ->
               Logger.error("Error finalizing: #{inspect(reason)}")
               {:noreply, %{state | session: nil, order: order}, state.poll_interval}
           end
