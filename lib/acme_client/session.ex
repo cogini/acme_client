@@ -1,6 +1,6 @@
 defmodule AcmeClient.Session do
   @moduledoc """
-  This stores information about the current session.
+  This struct stores information about the current session.
   """
 
   defstruct account_key: nil,
