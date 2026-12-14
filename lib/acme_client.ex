@@ -667,8 +667,8 @@ defmodule AcmeClient do
 
         {:ok, session, authorizations}
 
-        # err ->
-        #   err
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
