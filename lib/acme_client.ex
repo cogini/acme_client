@@ -736,7 +736,7 @@ defmodule AcmeClient do
 
   Options are:
 
-  * base_url: URL of server (optional), default "https://acme-staging-v02.api.letsencrypt.org/directory"
+  * base_url: URL of server (optional), default "https://acme-staging-v02.api.letsencrypt.org"
   * adapter: HTTP client adapter (optional)
   * middleware: Additional Tesla middleware modules (optional)
 
@@ -756,7 +756,7 @@ defmodule AcmeClient do
   """
   @spec create_client(keyword()) :: Tesla.Client.t()
   def create_client(opts \\ []) do
-    base_url = opts[:base_url] || "https://acme-staging-v02.api.letsencrypt.org/directory"
+    base_url = opts[:base_url] || "https://acme-staging-v02.api.letsencrypt.org"
     adapter = opts[:adapter]
 
     opts_middleware = opts[:middleware] || []
