@@ -420,14 +420,9 @@ defmodule AcmeClient.Poller do
               {:noreply, %{state | session: session, order: order},
                @rate_limit_times * state.poll_interval}
 
-            {:error,
-             %{
-               status: 403,
-               body: %{
-                 "type" => "urn:ietf:params:acme:error:orderNotReady"
-                 # "detail" => "Order's status (\"valid\") is not acceptable for finalization"
-               }
-             }} ->
+            {:error, _session,
+             %{status: 403, body: %{"type" => "urn:ietf:params:acme:error:orderNotReady"}}} ->
+              # "detail" => "Order's status (\"valid\") is not acceptable for finalization"
               Logger.warning("Already finalized")
               {:noreply, %{state | session: nil, order: order}, 0}
 
