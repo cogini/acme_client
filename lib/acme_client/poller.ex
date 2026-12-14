@@ -139,8 +139,8 @@ defmodule AcmeClient.Poller do
 
   @impl GenServer
   def init(args) do
-    # Mask session account_key
-    log_args = put_in(args, [:session][:account_key], :redacted)
+    # Mask account_key in session when logging
+    log_args = Keyword.update(args, :session, nil, &(&1 && %{&1 | account_key: :redacted}))
     Logger.debug("#{__MODULE__}: init #{inspect(log_args)}")
 
     url = args[:url]
