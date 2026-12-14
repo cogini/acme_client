@@ -11,7 +11,7 @@ defmodule AcmeClient.Crypto do
 
   Parameters:
 
-  * domain: Domain name without extension (e.g. "example.com")
+  * domain: Domain name without extension, e.g., "example.com"
 
   Options:
 
@@ -94,14 +94,21 @@ defmodule AcmeClient.Crypto do
     end
   end
 
+  @doc "Get validity periods of certificate in ISO 8601 format."
+  @spec parse_validity(
+          {:Validity, {:utcTime, charlist() | String.t()}, {:utcTime, charlist() | String.t()}}
+        ) :: {:ok, {String.t(), String.t()}}
   def parse_validity({:Validity, {:utcTime, not_before}, {:utcTime, not_after}}) do
     {:ok, {utctime_to_iso8601(not_before), utctime_to_iso8601(not_after)}}
   end
 
+  # Convert certificate "UTC time" in YYMMDDHHMMSSZ format to ISO 8601 format.
+  @spec utctime_to_iso8601(charlist() | String.t()) :: String.t()
   defp utctime_to_iso8601(value) when is_list(value) do
     utctime_to_iso8601(to_string(value))
   end
 
+  @spec utctime_to_iso8601(String.t()) :: String.t()
   defp utctime_to_iso8601(value) when is_binary(value) do
     <<yy::binary-size(2), mo::binary-size(2), dd::binary-size(2), hh::binary-size(2),
       mm::binary-size(2), ss::binary-size(2), "Z">> = value
