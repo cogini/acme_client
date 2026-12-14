@@ -758,7 +758,7 @@ defmodule AcmeClient do
         post: [],
         pre: [
           {Tesla.Middleware.BaseUrl, :call,
-           ["https://acme-staging-v02.api.letsencrypt.org/directory"]},
+           ["https://acme-staging-v02.api.letsencrypt.org"]},
           {Tesla.Middleware.JSON, :call, [[]]}
         ]
       }
