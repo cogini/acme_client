@@ -282,24 +282,16 @@ defmodule AcmeClient do
   # TODO: use get_object instead
   @spec get_order(Session.t(), String.t()) :: object_ret()
   def get_order(session, url) do
-    case post_as_get(session, url) do
-      {:ok, session, result} ->
-        {:ok, session, result.body}
-
-      error ->
-        error
+    with {:ok, session, result} <- post_as_get(session, url) do
+      {:ok, session, result.body}
     end
   end
 
   @doc "Convenience function to call URL and get result body map."
   @spec get_object(Session.t(), String.t()) :: object_ret()
   def get_object(session, url) do
-    case post_as_get(session, url) do
-      {:ok, session, result} ->
-        {:ok, session, result.body}
-
-      error ->
-        error
+    with {:ok, session, result} <- post_as_get(session, url) do
+      {:ok, session, result.body}
     end
   end
 
