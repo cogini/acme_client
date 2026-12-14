@@ -835,7 +835,7 @@ defmodule AcmeClient do
     {status, options} = Keyword.pop(options, :status)
 
     Logger.debug("client: #{inspect(client)}")
-    Logger.debug("session: #{inspect(session)}")
+    Logger.debug("session: #{inspect(Keyword.put(session, :account_key, :redacted))}")
     Logger.debug("options: #{inspect(options)}")
     Logger.debug("status: #{inspect(status)}")
 
