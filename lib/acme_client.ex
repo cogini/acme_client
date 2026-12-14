@@ -333,7 +333,7 @@ defmodule AcmeClient do
             {:error, _session, reason} ->
               {nil, [{url, {:error, reason}} | results]}
 
-              {:error, reason}
+            {:error, reason} ->
               {nil, [{url, {:error, reason}} | results]}
           end
       end)
