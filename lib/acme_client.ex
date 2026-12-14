@@ -702,7 +702,7 @@ defmodule AcmeClient do
 
     {:ok, session, {order, authorizations}} = AcmeClient.create_order(session, identifiers: ["example.com", "*.example.com"])
   """
-  @spec create_order(Session.t(), Keyword.t()) :: request_ret()
+  @spec create_order(Session.t(), keyword()) :: request_ret()
   def create_order(session, opts) do
     with {:ok, session, order} <- AcmeClient.new_order(session, opts),
          {:ok, session, authorizations} <-
