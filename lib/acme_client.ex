@@ -607,13 +607,6 @@ defmodule AcmeClient do
     %{client: client, account_key: account_key, account_kid: kid, nonce: nonce} = session
     url = session.directory["newOrder"]
 
-    # Convert string identifier to DNS map
-    map_identifier =
-      fn
-        value when is_binary(value) -> %{type: "dns", value: value}
-        value when is_map(value) -> value
-      end
-
     # Convert input opts
     map_opts =
       fn
@@ -624,7 +617,7 @@ defmodule AcmeClient do
           {:identifiers, [value]}
 
         {:identifiers, values} when is_list(values) ->
-          {:identifiers, Enum.map(values, map_identifier)}
+          {:identifiers, Enum.map(values, &order_map_identifier/1)}
 
         {:not_before, value} when is_binary(value) ->
           {"notBefore", value}
@@ -881,4 +874,8 @@ defmodule AcmeClient do
 
   #  Retry-After: Fri, 31 Dec 1999 23:59:59 GMT
   #  Retry-After: 120
+
+  # Convert order string identifier to DNS map
+  defp order_map_identifier(value) when is_binary(value), do: %{type: "dns", value: value}
+  defp order_map_identifier(value) when is_map(value), do: value
 end
