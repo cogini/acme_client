@@ -829,9 +829,8 @@ defmodule AcmeClient do
 
   @doc "Convert binary to account_key struct."
   @spec binary_to_key(binary() | nil) :: JOSE.JWK.t()
-  def binary_to_key(bin) do
-    JOSE.JWK.from_binary(bin)
-  end
+  def binary_to_key(nil), do: nil
+  def binary_to_key(bin) when is_binary(bin), do: JOSE.JWK.from_binary(bin)
 
   @spec do_get(Tesla.Client.t(), binary()) :: {:ok, map()} | {:error, map()}
   def do_get(client, url) do
