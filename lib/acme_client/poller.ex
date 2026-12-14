@@ -131,7 +131,6 @@ defmodule AcmeClient.Poller do
   # alias AcmeClient.Telemetry
 
   def start_link(args, opts \\ []) do
-    # Logger.debug("args: #{inspect(args)}")
     [id | _rest] = args[:identifiers]
     name = {:via, Registry, {AcmeClient.Registry, id}}
     opts = Keyword.put_new(opts, :name, name)
