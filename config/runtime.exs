@@ -35,14 +35,16 @@ end
 #   config(app, parent_key, [{key, env!(env, type)}])
 # end
 
-# ACME account private key, base64 encoded. Optional: not set in CI/test environments.
+# ACME account private key
 case env!("ACME_CLIENT_ACCOUNT_KEY", :string, nil) do
   nil ->
     :ok
 
+  # Handle JSON string representation of the key
   "{" <> _rest = account_key ->
     config :acme_client, account_key: account_key
 
+  # Handle Base64-encoded key
   account_key ->
     config :acme_client, account_key: Base.decode64!(account_key)
 end
