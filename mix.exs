@@ -22,7 +22,7 @@ defmodule AcmeClient.MixProject do
         ignore_warnings: ".dialyzer_ignore.exs"
       ],
       docs: docs(),
-      elixir: "~> 1.15",
+      elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
       homepage_url: @github,
       package: package(),
