@@ -139,7 +139,9 @@ defmodule AcmeClient.Poller do
 
   @impl GenServer
   def init(args) do
-    Logger.debug("args: #{inspect(args)}")
+    # Mask session account_key
+    log_args = put_in(args, [:session][:account_key], :redacted)
+    Logger.debug("#{__MODULE__}: init #{inspect(log_args)}")
 
     url = args[:url]
     poll_interval = args[:poll_interval] || @poll_interval
