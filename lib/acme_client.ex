@@ -246,11 +246,13 @@ defmodule AcmeClient do
   """
   @spec post_as_get(Session.t(), String.t()) :: request_ret()
   def post_as_get(session, url, payload \\ "") do
-    case ExRated.check_rate(
-           session.rate_limit_id,
-           session.rate_limit_scale,
-           session.rate_limit_limit
-         ) do
+    %{
+      rate_limit_id: rate_limit_id,
+      rate_limit_scale: rate_limit_scale,
+      rate_limit_limit: rate_limit_limit
+    } = session
+
+    case ExRated.check_rate(rate_limit_id, rate_limit_scale, rate_limit_limit) do
       {:ok, _count} ->
         %{client: client, account_key: account_key, account_kid: kid, nonce: nonce} = session
         req_headers = [{"content-type", "application/jose+json"}]
