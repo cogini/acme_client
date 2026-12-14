@@ -1,4 +1,4 @@
-{:ok, _} = Testcontainers.start_link()
+# {:ok, _} = Testcontainers.start_link()
 
 ExUnit.configure(formatters: [JUnitFormatter, ExUnit.CLIFormatter])
 ExUnit.start()
