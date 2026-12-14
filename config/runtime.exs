@@ -37,9 +37,10 @@ end
 
 # ACME account private key, base64 encoded. Optional: not set in CI/test environments.
 case env!("ACME_CLIENT_ACCOUNT_KEY", :string, nil) do
-  nil -> :ok
+  nil ->
+    :ok
 
-  "{" <> _rest = account_key -> 
+  "{" <> _rest = account_key ->
     config :acme_client, account_key: account_key
 
   account_key ->
