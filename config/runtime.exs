@@ -31,12 +31,17 @@ for {env, type, app, key} <- env_config, env!(env, :string, nil) do
   config(app, [{key, env!(env, type)}])
 end
 
-for {env, type, app, parent_key, key} <- env_config, env!(env, :string, nil) do
-  config(app, parent_key, [{key, env!(env, type)}])
-end
+# for {env, type, app, parent_key, key} <- env_config, env!(env, :string, nil) do
+#   config(app, parent_key, [{key, env!(env, type)}])
+# end
 
 # ACME account private key, base64 encoded. Optional: not set in CI/test environments.
 case env!("ACME_CLIENT_ACCOUNT_KEY", :string, nil) do
   nil -> :ok
-  account_key -> config :acme_client, account_key: Base.decode64!(account_key)
+
+  "{" <> _rest = account_key -> 
+    config :acme_client, account_key: account_key
+
+  account_key ->
+    config :acme_client, account_key: Base.decode64!(account_key)
 end
