@@ -38,7 +38,7 @@ defmodule AcmeClient.Poller do
   to the "invalid" state if it expires or one of its authorizations enters a
   final state other than "valid" ("expired", "revoked", or "deactivated").
 
-  State Transitions for Order Objects:
+  ## State Transitions for Order Objects:
 
     pending --------------+
        |                  |
@@ -67,7 +67,7 @@ defmodule AcmeClient.Poller do
   expire ("expired"), be deactivated by the client ("deactivated", see Section
   7.5.2), or revoked by the server ("revoked").
 
-  State Transitions for Authorization Objects:
+  ## State Transitions for Authorization Objects:
 
                    pending --------------------+
                       |                        |
@@ -98,7 +98,7 @@ defmodule AcmeClient.Poller do
   validation is successful, the challenge moves to the "valid" state; if
   there is an error, the challenge moves to the "invalid" state.
 
-  State Transitions for Challenge Objects:
+  ## State Transitions for Challenge Objects:
 
              pending
                 |
@@ -130,6 +130,7 @@ defmodule AcmeClient.Poller do
 
   # alias AcmeClient.Telemetry
 
+  @spec start_link(keyword(), keyword()) :: GenServer.on_start()
   def start_link(args, opts \\ []) do
     [id | _rest] = args[:identifiers]
     name = {:via, Registry, {AcmeClient.Registry, id}}
@@ -139,7 +140,7 @@ defmodule AcmeClient.Poller do
 
   @impl GenServer
   def init(args) do
-    # Mask account_key in session when logging
+    # Redact account_key in session when logging to avoid leaking sensitive information
     log_args = Keyword.update(args, :session, nil, &(&1 && %{&1 | account_key: :redacted}))
     Logger.debug("#{__MODULE__}: init #{inspect(log_args)}")
 
