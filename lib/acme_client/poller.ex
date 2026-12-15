@@ -543,19 +543,18 @@ defmodule AcmeClient.Poller do
 
         {:error, session, :throttled} ->
           Logger.warning("HTTP rate limited throttled")
-
-          {:noreply, %{state | session: session, order: order},
-            @rate_limit_times * state.poll_interval}
+          Process.send_after(self(), :timeout, backoff(state))
+          {:noreply, %{state | session: session, order: order}}
 
         {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
           Logger.warning("HTTP rate limited /acme")
-
-          {:noreply, %{state | session: session, order: order},
-            @rate_limit_times * state.poll_interval}
+          Process.send_after(self(), :timeout, backoff(state))
+          {:noreply, %{state | session: session, order: order}}
 
         err ->
           Logger.error("Error reading certificate: #{inspect(err)}")
-          {:noreply, %{state | session: nil, order: order}, state.poll_interval}
+          Process.send_after(self(), :timeout, state.poll_interval)
+          {:noreply, %{state | session: nil, order: order}}
       end
     end
   end
