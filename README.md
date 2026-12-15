@@ -106,12 +106,12 @@ config :acme_client,
 ### Orders
 
 Call `AcmeClient.new_order/2` to create an "order" for a certificate, i.e., a
-new certificate. `account_key` and `account_kid` must be set in the session by
-calling `AcmeClient.create_session()`.
+new certificate. `account_key` and `account_kid` must be set in the session,
+e.g., by calling `AcmeClient.create_session()`.
 
 ```elixir
 {:ok, session, order} = AcmeClient.new_order(session, identifiers: ["example.com", "*.example.com"])
-%{url: order_url} = order
+%{url: order_url, object: order_object} = order
 ```
 
 The `identifiers` key is a domain or list of domains. Values can be either a
@@ -190,22 +190,14 @@ The `authorizations` response looks like this:
 
 This library supports two challenge response mechanisms, DNS and HTTP.
 
-For DNS, create a DNS TXT record with the response to the challenge, and the
-ACME service does a lookup to verify that the response it is expecting is
-there:
+For DNS validation, the ACME service does a DNS request for a `TXT` record under the domain, verifying
+that the value matches the response it is expecting, e.g.:
 
 ```
 _acme-challenge.www.example.com. 300 IN TXT <response>
 ```
 
-For HTTP, the ACME service makes an HTTP request to your web server at a "well known" URL,
-verifying that the response is there.
-
-```
-http://example.com/.well-known/acme-challenge/<request>
-```
-
-For DNS validation, get the `dns-01` responses in DNS format, then create DNS `TXT` records.
+Extract the `dns-01` responses from the authorizations:
 
 ```elixir
 for {_authorization_url, %{"identifier" => identifier, "challenges" => challenges}} <- authorizations,
@@ -220,28 +212,39 @@ end
 ]
 ```
 
-For HTTP validation, get the `http-01` responses and configure your web server to return the response
-corresponding to the request.
+For HTTP, the ACME service makes an HTTP request to your web server at a "well known" URL,
+verifying that the expected response is there.
+
+```
+http://example.com/.well-known/acme-challenge/<request>
+```
+
+Extract the `http-01` responses and configure your web server to return the response corresponding to the request.
 
 ```elixir
 for {_authorization_url, %{"identifier" => %{"value" => domain}, "challenges" => challenges}} <- authorizations,
     %{"type" => "http-01", "response" => response, "token" => token} <- challenges
 do
-  {"http://#{domain}" <> AcmeClient.http_challenge_url(token), response}
+  {token, response}
 end
 [
-  {"http://example.com/.well-known/acme-challenge/HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4",
-   "HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4.n044yF8YRKXAnnngt4DzcvUvIN-Wqqn_QtnEhxwGK7g"}
+  {"HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4", "HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4.n044yF8YRKXAnnngt4DzcvUvIN-Wqqn_QtnEhxwGK7g"}
 ]
 ```
 
 For HTTP validation, you can use the provided plug to serve the requests from a file.
 
-Add `AcmeClient.Plug` to your Phoenix Endpoint.
+Write the challenge responses to a file, e.g., `/var/lib/foo/acme-client/http_challenge_responses.json`:
+```json
+{
+  "HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4": "HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4.n044yF8YRKXAnnngt4DzcvUvIN-Wqqn_QtnEhxwGK7g"
+}
+Add `AcmeClient.Plug` to your Phoenix Endpoint, specifying the path to the file:
 
 ```elixir
 plug AcmeClient.Plug, /var/lib/foo/acme-client/http_challenge_responses.json
 ```
+
 
 TODO:
 
