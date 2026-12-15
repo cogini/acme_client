@@ -294,7 +294,7 @@ defmodule AcmeClient.Poller do
       case AcmeClient.get_urls(session, order["authorizations"]) do
         {:ok, session, authorizations} ->
           Logger.debug("authorizations: #{inspect(authorizations)}")
-          %{accoount_key: account_key} = session
+          %{account_key: account_key} = session
 
           responses =
             authorizations
