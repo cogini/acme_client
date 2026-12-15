@@ -331,23 +331,18 @@ defmodule AcmeClient do
     Logger.debug("urls: #{inspect(urls)}")
 
     {session, results} =
-      Enum.reduce(urls, {session, []}, fn
-        _url, {nil, results} ->
-          {nil, results}
+      Enum.reduce_while(urls, {session, []}, fn url, {session, acc} ->
+        Logger.debug("Getting #{url}")
+        case AcmeClient.post_as_get(session, url) do
+          {:ok, session, result} ->
+            {:cont, {session, [{url, result.body} | acc]}}
 
-        url, {session, results} ->
-          Logger.debug("Getting #{url}")
+          {:error, _session, reason} ->
+            {:halt, {nil, [{url, {:error, reason}} | acc]}}
 
-          case AcmeClient.post_as_get(session, url) do
-            {:ok, session, result} ->
-              {session, [{url, result.body} | results]}
-
-            {:error, _session, reason} ->
-              {nil, [{url, {:error, reason}} | results]}
-
-            {:error, reason} ->
-              {nil, [{url, {:error, reason}} | results]}
-          end
+          {:error, reason} ->
+            {:halt, {nil, [{url, {:error, reason}} | acc]}}
+        end
       end)
 
     case {session, results} do
@@ -355,7 +350,7 @@ defmodule AcmeClient do
         error
 
       {session, results} ->
-        {:ok, session, results}
+        {:ok, session, Enum.reverse(results)}
     end
   end
 
