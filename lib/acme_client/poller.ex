@@ -768,8 +768,7 @@ defmodule AcmeClient.Poller do
   def get_id(identifiers), do: get_domain(identifiers)
 
   @doc "Get order, handling errors and state transition."
-  @spec get_order_status(map()) ::
-          {:ok, Session.t(), map()} | {:noreply, map()} | {:stop, :normal, map()}
+  @spec get_order_status(map()) :: {:ok, Session.t(), map()} | {:noreply, map()}
   def get_order_status(state) do
     %{url: url, session: session, status: status} = state
 
