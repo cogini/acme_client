@@ -234,9 +234,8 @@ defmodule AcmeClient do
         opts[:rate_limit_limit] || Application.get_env(@app, :rate_limit_limit, @rate_limit_limit)
     ]
 
-    with {:ok, session} <- new_session(session_opts),
-         {:ok, session} <- new_nonce(session) do
-      {:ok, session}
+    with {:ok, session} <- new_session(session_opts) do
+      new_nonce(session)
     end
   end
 
