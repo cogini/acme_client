@@ -717,8 +717,6 @@ defmodule AcmeClient do
          {:ok, session, authorizations} <-
            AcmeClient.create_challenge_responses(session, order.object) do
       {:ok, session, {order, authorizations}}
-    else
-      err -> err
     end
   end
 
