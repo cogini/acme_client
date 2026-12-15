@@ -133,17 +133,15 @@ defmodule AcmeClient.Poller do
   Start a new poller process to handle the order.
 
   Keyword list of arguments:
-    * `:identifiers` - List of identifiers for the order, used to name the process in the registry
-    * `:url` - Order URL from ACME server
-    * `:order` - Order data map
-    * `:cb_mod` - Name of callback module for project specific functions
-    * `:session` - AcmeClient session. Optional. If not provided, a new session will be created.
+    * `:identifiers`: List of identifiers for the order, used to name the process in the registry
+    * `:url`: Order URL from ACME server
+    * `:cb_mod`: Name of callback module for project specific functions
 
-    * `:challenge_responses` - Challenge responses. Optional.
-    * `:poll_interval` - How often to poll server for status, in ms. Optional. Default 60_000 ms
-    * `:valid_ns` - List of valid name servers for domain validation. Optional.
+    * `:session`: AcmeClient session (optional)
+    * `:challenge_responses`: Challenge responses (optional)
+    * `:valid_ns` - List of valid name servers for domain validation (optional).
       If empty, no validation is done.
-    * `:dns_opts` - Options for DNS lookups
+    * `:poll_interval`: How often to poll server for status updates, in ms (optional)
   """
   @spec start_link(keyword(), keyword()) :: GenServer.on_start()
   def start_link(args, opts \\ []) do
