@@ -370,7 +370,8 @@ defmodule AcmeClient.Poller do
         Logger.info("All DNS found")
         # The session is generally invalid by the time the DNS records are
         # available, so trigger a refresh rather than getting an error
-        {:noreply, %{state | dns_records: true, session: nil}, 0}
+        Process.send_after(self(), :timeout, 0)
+        {:noreply, %{state | dns_records: true, session: nil}}
 
       true ->
         {:noreply, state, state.poll_interval}
