@@ -446,30 +446,30 @@ defmodule AcmeClient.Poller do
           {:ok, session, %{status: 200}} ->
             Logger.debug("CSR: #{json}")
             Logger.info("Finalized order #{finalize_url}")
-            {:noreply, %{state | session: session, order: order}, 0}
+            Process.send_after(self(), :timeout, 0)
+            {:noreply, %{state | session: session, order: order}}
 
           {:error, session, :throttled} ->
             Logger.warning("HTTP rate limited throttled")
+            Process.send_after(self(), :timeout, backoff(state))
+            {:noreply, %{state | session: session, order: order}}
 
-            {:noreply, %{state | session: session, order: order},
-              @rate_limit_times * state.poll_interval}
-
-          {:error, session,
-            %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
+          {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
             Logger.warning("HTTP rate limited /acme")
-
-            {:noreply, %{state | session: session, order: order},
-              @rate_limit_times * state.poll_interval}
+            Process.send_after(self(), :timeout, backoff(state))
+            {:noreply, %{state | session: session, order: order}}
 
           {:error, _session,
-            %{status: 403, body: %{"type" => "urn:ietf:params:acme:error:orderNotReady"}}} ->
+           %{status: 403, body: %{"type" => "urn:ietf:params:acme:error:orderNotReady"}}} ->
             # "detail" => "Order's status (\"valid\") is not acceptable for finalization"
             Logger.warning("Already finalized")
-            {:noreply, %{state | session: nil, order: order}, 0}
+            Process.send_after(self(), :timeout, 0)
+            {:noreply, %{state | session: nil, order: order}}
 
           {:error, session, reason} ->
             Logger.error("Error finalizing: #{inspect(reason)}")
-            {:noreply, %{state | session: session, order: order}, state.poll_interval}
+            Process.send_after(self(), :timeout, state.poll_interval)
+            {:noreply, %{state | session: session, order: order}}
 
           # %{
           #   "detail" =>
@@ -538,7 +538,8 @@ defmodule AcmeClient.Poller do
 
             err ->
               Logger.error("Error running process_certificate: #{inspect(err)}")
-              {:noreply, %{state | session: session, order: order}, state.poll_interval}
+              Process.send_after(self(), :timeout, state.poll_interval)
+              {:noreply, %{state | session: session, order: order}}
           end
 
         {:error, session, :throttled} ->
@@ -793,17 +794,20 @@ defmodule AcmeClient.Poller do
             {:ok, session, order}
 
           new_status ->
-            Logger.info("Transition to #{inspect(new_status)}")
-            {:noreply, %{state | status: new_status, order: order, session: session}, 0}
+            Logger.info("Transition from #{inspect(status)} to #{inspect(new_status)}")
+            Process.send_after(self(), :timeout, 0)
+            {:noreply, %{state | status: new_status, order: order, session: session}}
         end
 
       {:error, session, :throttled} ->
         Logger.warning("HTTP rate limited throttled")
-        {:noreply, %{state | session: session}, @rate_limit_times * state.poll_interval}
+        Process.send_after(self(), :timeout, backoff(state))
+        {:noreply, %{state | session: session}}
 
       {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
         Logger.warning("HTTP rate limited /acme")
-        {:noreply, %{state | session: session}, @rate_limit_times * state.poll_interval}
+        Process.send_after(self(), :timeout, backoff(state))
+        {:noreply, %{state | session: session}}
 
       {:error, session,
        %{status: 404, body: %{"type" => "urn:ietf:params:acme:error:malformed"} = body}} ->
@@ -844,5 +848,11 @@ defmodule AcmeClient.Poller do
           {domain, :invalid}
         end
     end
+  end
+
+  # Backoff time for retrying after rate limiting, in ms
+  @spec backoff(map()) :: non_neg_integer()
+  defp backoff(state) do
+    @rate_limit_times * :rand.uniform(state.poll_interval)
   end
 end
