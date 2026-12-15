@@ -290,37 +290,40 @@ defmodule AcmeClient.Poller do
     Logger.info("#{state.status}, creating challenge responses")
 
     with {:ok, session, order} <- get_order_status(state) do
-        set_logger_metadata(order)
-        key = session.account_key
+      set_logger_metadata(order)
+      key = session.account_key
 
-        case AcmeClient.get_urls(session, order["authorizations"]) do
-          {:ok, session, authorizations} ->
-            Logger.debug("authorizations: #{inspect(authorizations)}")
+      case AcmeClient.get_urls(session, order["authorizations"]) do
+        {:ok, session, authorizations} ->
+          Logger.debug("authorizations: #{inspect(authorizations)}")
 
-            responses =
-              authorizations
-              |> Enum.map(fn {_url, auth} -> create_challenge_responses(auth, key) end)
-              |> List.flatten()
-              |> merge_challenge_responses()
-              |> publish_challenge_responses(state.cb_mod)
+          responses =
+            authorizations
+            |> Enum.map(fn {_url, auth} -> create_challenge_responses(auth, key) end)
+            |> List.flatten()
+            |> merge_challenge_responses()
+            |> publish_challenge_responses(state.cb_mod)
 
-            Logger.debug("responses: #{inspect(responses)}")
+          Logger.debug("responses: #{inspect(responses)}")
 
-            {:noreply, %{state | challenge_responses: responses, session: session}, 0}
+          Process.send_after(self(), :timeout, 0)
+          {:noreply, %{state | challenge_responses: responses, session: session}}
 
-          {:error, :throttled} ->
-            Logger.warning("HTTP rate limited throttled")
-            {:noreply, %{state | session: session}, @rate_limit_times * state.poll_interval}
+        {:error, :throttled} ->
+          Logger.warning("HTTP rate limited throttled")
+          Process.send_after(self(), :timeout, backoff(state))
+          {:noreply, %{state | session: session}}
 
-          {:error, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
-            Logger.warning("HTTP rate limited /acme")
-            {:noreply, %{state | session: nil}, @rate_limit_times * state.poll_interval}
+        {:error, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
+          Logger.warning("HTTP rate limited /acme")
+          Process.send_after(self(), :timeout, backoff(state))
+          {:noreply, %{state | session: nil}}
 
-          {:error, reason} ->
-            Logger.error("Error getting authorizations: #{inspect(reason)}")
-            {:noreply, %{state | session: nil}, state.poll_interval}
-        end
-
+        {:error, reason} ->
+          Logger.error("Error getting authorizations: #{inspect(reason)}")
+          Process.send_after(self(), :timeout, state.poll_interval)
+          {:noreply, %{state | session: nil}}
+      end
     end
   end
 
@@ -387,44 +390,40 @@ defmodule AcmeClient.Poller do
     Logger.info("#{state.status}, processing challenges")
 
     # Poll until status is "ready"
-    case get_order_status(state) do
-      {:ok, session, order} ->
-        set_logger_metadata(order)
+    with {:ok, session, order} <- get_order_status(state) do
+      set_logger_metadata(order)
 
-        # Logger.debug("challenge_responses: #{inspect(challenge_responses)}")
-        session =
-          for {_domain, responses} <- challenge_responses,
-              response <- responses,
-              reduce: session do
-            nil ->
-              nil
+      # Logger.debug("challenge_responses: #{inspect(challenge_responses)}")
+      session =
+        for {_domain, responses} <- challenge_responses,
+            response <- responses,
+            reduce: session do
+          nil ->
+            nil
 
-            session ->
-              %{"domain" => domain, "url" => ready_url} = response
+          session ->
+            %{"domain" => domain, "url" => ready_url} = response
 
-              case AcmeClient.poke_url(session, ready_url) do
-                {:ok, session, _poke_result} ->
-                  Logger.info("#{domain}: Challenge ready #{ready_url}")
-                  session
+            case AcmeClient.poke_url(session, ready_url) do
+              {:ok, session, _poke_result} ->
+                Logger.info("#{domain}: Challenge ready #{ready_url}")
+                session
 
-                {:error, session, :throttled = reason} ->
-                  Logger.warning("#{domain} Error poking #{ready_url}: #{reason}")
-                  session
+              {:error, session, :throttled = reason} ->
+                Logger.warning("#{domain} Error poking #{ready_url}: #{reason}")
+                session
 
-                {:error, session, reason} ->
-                  Logger.error("#{domain} Error poking #{ready_url}: #{inspect(reason)}")
-                  session
+              {:error, session, reason} ->
+                Logger.error("#{domain} Error poking #{ready_url}: #{inspect(reason)}")
+                session
 
-                {:error, reason} ->
-                  Logger.error("#{domain} Error poking #{ready_url}: #{inspect(reason)}")
-                  nil
-              end
-          end
+              {:error, reason} ->
+                Logger.error("#{domain} Error poking #{ready_url}: #{inspect(reason)}")
+                nil
+            end
+        end
 
         {:noreply, %{state | session: session, order: order}, state.poll_interval * 2}
-
-      other ->
-        other
     end
   end
 
