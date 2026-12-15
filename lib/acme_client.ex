@@ -584,8 +584,8 @@ defmodule AcmeClient do
   Options:
 
   * identifiers: Domain(s), either binary value, type/value map, or list of binary values/maps
-  * not_before: Datetime in RFC3339 (ISO8601) format (optional), not supported by Let's Encrypt
-  * not_after: Datetime in RFC3339 (ISO8601) format (optional), not supported by Let's Encrypt
+  * not_before: Datetime in RFC3339 (ISO8601) format (optional). Not supported by Let's Encrypt
+  * not_after: Datetime in RFC3339 (ISO8601) format (optional). Not supported by Let's Encrypt
 
   The type/value map specifies the domain, e.g., `%{type: "dns", value: "example.com"}`
 
