@@ -684,10 +684,10 @@ defmodule AcmeClient do
   # Generate challenge respones and add to authorization map
   # https://letsencrypt.org/docs/challenge-types/
   @spec create_authorization_response(map(), binary()) :: map()
-  defp create_authorization_response(authorization, key) do
+  defp create_authorization_response(authorization, account_key) do
     challenges =
       for challenge <- authorization["challenges"] do
-        challenge_add_response(challenge, key)
+        challenge_add_response(challenge, account_key)
       end
 
     Map.put(authorization, "challenges", challenges)
