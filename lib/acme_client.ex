@@ -326,13 +326,15 @@ defmodule AcmeClient do
   Reads a list of URLs with post_as_get, returning a list of results.
   If an error occurs, stops and returns the error message.
   """
-  @spec get_urls(Session.t(), [binary()]) :: {:ok, Session.t(), list({binary(), map()})} | {:error, term()}
+  @spec get_urls(Session.t(), [binary()]) ::
+          {:ok, Session.t(), list({binary(), map()})} | {:error, term()}
   def get_urls(session, urls) do
     Logger.debug("urls: #{inspect(urls)}")
 
     {session, results} =
       Enum.reduce_while(urls, {session, []}, fn url, {session, acc} ->
         Logger.debug("Getting #{url}")
+
         case AcmeClient.post_as_get(session, url) do
           {:ok, session, result} ->
             {:cont, {session, [{url, result.body} | acc]}}
