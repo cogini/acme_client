@@ -230,7 +230,6 @@ defmodule AcmeClient do
     with {:ok, session} <- new_session(session_opts),
          {:ok, session} <- new_nonce(session) do
       {:ok, session}
-
     end
   end
 
@@ -597,7 +596,8 @@ defmodule AcmeClient do
   outstanding orders for an acount, as specified in RFC8555.
 
   ## Examples
-    AcmeClient.new_order(session, identifiers: ["example.com", "*.example.com"])
+    {:ok, session, order} = AcmeClient.new_order(session, identifiers: ["example.com", "*.example.com"])
+    %{url: order_url, object: order_object} = order
   """
   @spec new_order(Session.t(), keyword()) :: object_ret()
   def new_order(session, opts) do
