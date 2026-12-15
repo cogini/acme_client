@@ -78,11 +78,18 @@ defmodule AcmeClient do
 
     # First, generate an account key and create a new account, then create a session
     {:ok, account_key} = AcmeClient.generate_account_key()
-    contact = "mailto:admin@example.com"
-    {:ok, session, account} = AcmeClient.new_account(account_key: account_key, contact: contact)
 
-    {:ok, session} = AcmeClient.new_session(account_key: account_key, account_kid: account_kid)
+    {:ok, session} = AcmeClient.new_session(account_key: account_key)
     {:ok, session} = AcmeClient.new_nonce(session)
+
+    account_opts = [
+      account_key: account_key,
+      contact: "mailto:jake@example.com",
+      terms_of_service_agreed: true,
+    ]
+    {:ok, session, account} = AcmeClient.new_account(session, account_opts)
+    %{url: account_kid} = account
+
   """
   @spec new_session(keyword()) :: {:ok, Session.t()} | {:error, term()}
   def new_session(opts \\ []) do
@@ -319,9 +326,7 @@ defmodule AcmeClient do
   Reads a list of URLs with post_as_get, returning a list of results.
   If an error occurs, stops and returns the error message.
   """
-  @spec get_urls(Session.t(), [binary()]) ::
-          {:ok, Session.t(), list({binary(), map()})}
-          | {:error, term()}
+  @spec get_urls(Session.t(), [binary()]) :: {:ok, Session.t(), list({binary(), map()})} | {:error, term()}
   def get_urls(session, urls) do
     Logger.debug("urls: #{inspect(urls)}")
 
@@ -394,7 +399,6 @@ defmodule AcmeClient do
   Create new ACME account.
 
   Options:
-    * account_key: Account key, from `generate_account_key/1`
     * contact: Account owner contact(s), e.g., "mailto:jake@cogini.com", string
                or array of strings.
     * terms_of_service_agreed: true (optional)
@@ -404,7 +408,6 @@ defmodule AcmeClient do
   ## Examples
 
     account_opts = [
-      account_key: account_key,
       contact: "mailto:jake@example.com",
       terms_of_service_agreed: true,
     ]
@@ -470,7 +473,11 @@ defmodule AcmeClient do
 
   https://datatracker.ietf.org/doc/html/rfc8555#section-8.3
 
-  Response:
+  The web server handling the URL should respond with the ASCII representation
+  of the key authorization for the token, e.g.:
+
+    GET /.well-known/acme-challenge/<token>
+    Host: example.com
 
     HTTP/1.1 200 OK
     Content-Type: application/octet-stream
@@ -662,7 +669,7 @@ defmodule AcmeClient do
   @spec create_challenge_responses(Session.t(), map()) ::
           {:ok, Session.t(), list({binary(), map()})} | {:error, term()}
   def create_challenge_responses(session, order) do
-    key = session.account_key
+    %{account_key: account_key} = session
 
     case AcmeClient.get_urls(session, order["authorizations"]) do
       {:ok, session, authorizations} ->
