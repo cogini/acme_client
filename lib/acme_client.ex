@@ -671,17 +671,13 @@ defmodule AcmeClient do
   def create_challenge_responses(session, order) do
     %{account_key: account_key} = session
 
-    case AcmeClient.get_urls(session, order["authorizations"]) do
-      {:ok, session, authorizations} ->
-        authorizations =
-          for {url, authorization} <- authorizations do
-            {url, create_authorization_response(authorization, key)}
-          end
+    with {:ok, session, authorizations} <- AcmeClient.get_urls(session, order["authorizations"]) do
+      authorizations =
+        for {url, authorization} <- authorizations do
+          {url, create_authorization_response(authorization, account_key)}
+        end
 
-        {:ok, session, authorizations}
-
-      {:error, reason} ->
-        {:error, reason}
+      {:ok, session, authorizations}
     end
   end
 
