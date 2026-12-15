@@ -145,7 +145,8 @@ defmodule AcmeClient.Poller do
   """
   @spec start_link(keyword(), keyword()) :: GenServer.on_start()
   def start_link(args, opts \\ []) do
-    [id | _rest] = args[:identifiers]
+    id = identifiers_to_value(args[:identifiers])
+    args = Keyword.put_new(args, :id, id)
     name = {:via, Registry, {AcmeClient.Registry, id}}
     opts = Keyword.put_new(opts, :name, name)
     GenServer.start_link(__MODULE__, args, opts)
@@ -160,69 +161,51 @@ defmodule AcmeClient.Poller do
     # Order URL
     url = args[:url]
 
-    # Order data
-    order = args[:order]
+    # Order identifiers
+    identifiers = args[:identifiers]
+
+    # domain name used for logging
+    id = args[:id]
+
+    # Name of callback module for project-specific functions
+    cb_mod = args[:cb_mod]
 
     # Challenge responses, optional
     challenge_responses = args[:challenge_responses]
 
-    # How often to poll server for status, in ms
-    poll_interval = args[:poll_interval] || @poll_interval
-
     # AcmeClient session, optional
     session = args[:session]
 
-    # Name of callback module for project specific functions
-    cb_mod = args[:cb_mod]
-
-    # List of valid name servers for domain validation. Optional
+    # List of valid name servers for domain validation
     # If empty, no validation is done.
     valid_ns = args[:valid_ns] || []
 
-    # TODO: unused?
-    dns_opts = args[:dns_opts] || []
-    # nameservers: [
-    #   {{8, 8, 8, 8}, 53},
-    #   {{8, 8, 4, 4}, 53}
-    # ]
+    # How often to poll server for status updates, in ms
+    poll_interval = args[:poll_interval] || @poll_interval
+
+    # parent = args[:parent],
 
     # Initialize callback context from args
     {:ok, cb_context} = apply(cb_mod, :init, [args])
 
     state = %{
-      # parent: args[:parent],
-      poll_interval: poll_interval,
-      # AcmeClient session
-      session: session,
+      id: id,
+      url: url,
+      identifiers: identifiers,
       cb_mod: cb_mod,
       cb_context: cb_context,
-      url: url,
-      order: order,
+      valid_ns: valid_ns,
+      session: session,
       # Initial order status
       status: :pending,
+      # Intermediate results
       challenge_responses: challenge_responses,
       dns_records: false,
-      dns_opts: dns_opts,
-      valid_ns: valid_ns
+      poll_interval: poll_interval
     }
 
     # Put order URL in logger metadata
     Logger.metadata(Keyword.put(Logger.metadata(), :url, url))
-
-    # with {:ok, session} <- AcmeClient.create_session(),
-    #      {:ok, session, order} <- AcmeClient.get_object(session, url)
-    # do
-    #   data = %{data | session: session, order: order}
-    #   state = order_status_to_state(order)
-    #
-    #   {:ok, state, data, [timeout]}
-    # else
-    #   err ->
-    #     # Assume it's a transient error
-    #     Logger.error("#{url}: error #{inspect(err)}")
-    #
-    #     {:ok, :pending, data, [timeout]}
-    # end
 
     # Spread out load from multiple polling processes
     Process.send_after(self(), :timeout, :rand.uniform(poll_interval))
