@@ -193,7 +193,7 @@ defmodule AcmeClient do
     config :acme_client,
       directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory",
       account_key: System.get_env("ACME_CLIENT_ACCOUNT_KEY"),
-      account_kid: System.get_env("ACME_CLIENT_ACCOUNT_KID")
+      account_kid: System.get_env("ACME_CLIENT_ACCOUNT_KID"),
       rate_limit_scale: 1000,
       rate_limit_limit: 10
 
@@ -403,15 +403,13 @@ defmodule AcmeClient do
 
   ## Examples
 
-    {:ok, account_key} = AcmeClient.generate_account_key()
-    opts = [
+    account_opts = [
       account_key: account_key,
-      contact: "mailto:admin@example.com",
+      contact: "mailto:jake@example.com",
       terms_of_service_agreed: true,
     ]
-    {:ok, session} = AcmeClient.new_session()
-    {:ok, session} = AcmeClient.new_nonce(session)
-    {:ok, session, account} = AcmeClient.new_account(session, opts)
+    {:ok, session, account} = AcmeClient.new_account(session, account_opts)
+    %{url: account_kid} = account
   """
   @spec new_account(Session.t(), keyword()) ::
           {:ok, Session.t(), map()}

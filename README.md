@@ -64,18 +64,17 @@ Next, create an account on the ACME service using that key.
 The API returns the key identifier, `account_kid`, a URL on the server.
 
 ```elixir
-session_opts = [
-  account_key: account_key,
-  contact: "mailto:jake@example.com",
-  terms_of_service_agreed: true,
-]
-
 # Create a session, specifying the account secret key
 {:ok, session} = AcmeClient.new_session(account_key: account_key)
 # Get an initial nonce from the ACME service
 {:ok, session} = AcmeClient.new_nonce(session)
 # Create a new account on the ACME service
-{:ok, session, account} = AcmeClient.new_account(session, session_opts)
+account_opts = [
+  account_key: account_key,
+  contact: "mailto:jake@example.com",
+  terms_of_service_agreed: true,
+]
+{:ok, session, account} = AcmeClient.new_account(session, account_opts)
 %{url: account_kid} = account
 ```
 
