@@ -125,7 +125,6 @@ defmodule AcmeClient.Poller do
 
   require Logger
 
-  @rate_limit_times 3
   @poll_interval 60_000
 
   # alias AcmeClient.Telemetry
@@ -857,6 +856,6 @@ defmodule AcmeClient.Poller do
   # Backoff time for retrying after rate limiting, in ms
   @spec backoff(map()) :: non_neg_integer()
   defp backoff(state) do
-    @rate_limit_times * :rand.uniform(state.poll_interval)
+    state.poll_interval * 2 + :rand.uniform(state.poll_interval)
   end
 end
