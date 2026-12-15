@@ -244,7 +244,7 @@ Write the challenge responses to a file, e.g., `/var/lib/foo/acme-client/http_ch
 Add `AcmeClient.Plug` to your Phoenix Endpoint, specifying the path to the file:
 
 ```elixir
-plug AcmeClient.Plug, /var/lib/foo/acme-client/http_challenge_responses.json
+plug AcmeClient.Plug, "/var/lib/foo/acme-client/http_challenge_responses.json"
 ```
 
 
