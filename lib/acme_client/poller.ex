@@ -303,7 +303,8 @@ defmodule AcmeClient.Poller do
 
   def handle_info(
         :poll,
-        %{status: :pending = status, challenge_responses: challenge_responses, dns_records: false} = state
+        %{status: :pending = status, challenge_responses: challenge_responses, dns_records: false} =
+          state
       ) do
     %{id: id} = state
     Logger.info("#{id}: #{status}, polling until DNS ready")
@@ -816,12 +817,13 @@ defmodule AcmeClient.Poller do
   @spec identifiers_to_value(binary() | map() | list()) :: binary()
   defp identifiers_to_value(identifiers) when is_binary(identifiers), do: identifiers
   defp identifiers_to_value(%{"type" => "dns", "value" => value}), do: value
+
   defp identifiers_to_value(identifiers) when is_list(identifiers) do
     identifiers
     |> List.first()
     |> identifier_to_value()
   end
-  
+
   # Extract identifier value
   @spec identifier_to_value(binary() | map()) :: binary()
   defp identifier_to_value(%{"type" => "dns", "value" => value}), do: value
