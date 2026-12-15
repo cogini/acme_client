@@ -264,19 +264,25 @@ defmodule AcmeClient.Poller do
     case AcmeClient.create_session() do
       {:ok, session} ->
         Logger.debug("Created ACME session")
-        {:noreply, %{state | session: session}, 0}
+        Process.send_after(self(), :timeout, 0)
+        {:noreply, %{state | session: session}}
 
+      # Rate limited internally
       {:error, session, :throttled} ->
         Logger.debug("HTTP rate limited nonce throttled")
-        {:noreply, %{state | session: session}, @rate_limit_times * state.poll_interval}
+        Process.send_after(self(), :timeout, backoff(state))
+        {:noreply, %{state | session: session}}
 
+      # Rate limited by server
       {:error, %Tesla.Env{status: 429}} ->
         Logger.warning("HTTP rate limited nonce")
-        {:noreply, state, @rate_limit_times * state.poll_interval}
+        Process.send_after(self(), :timeout, backoff(state))
+        {:noreply, state}
 
       {:error, reason} ->
         Logger.error("Error creating ACME session: #{inspect(reason)}")
-        {:noreply, state, state.poll_interval}
+        Process.send_after(self(), :timeout, state.poll_interval)
+        {:noreply, state}
     end
   end
 
