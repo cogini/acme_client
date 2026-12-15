@@ -259,7 +259,8 @@ defmodule AcmeClient.Poller do
 
   @impl true
   def handle_info(:timeout, %{session: nil} = state) do
-    # start_time = Telemetry.start(:create_session, metadata)
+    Logger.info("#{state.status}, creating session")
+
     case AcmeClient.create_session() do
       {:ok, session} ->
         Logger.debug("Created ACME session")
