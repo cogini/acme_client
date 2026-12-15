@@ -779,9 +779,7 @@ defmodule AcmeClient.Poller do
 
   @doc "Get order, handling errors and state transition."
   @spec get_order_status(map()) ::
-          {:ok, Session.t(), map()}
-          | {:noreply, map(), non_neg_integer()}
-          | {:stop, :normal, map()}
+          {:ok, Session.t(), map()} | {:noreply, map()} | {:stop, :normal, map()}
   def get_order_status(state) do
     %{url: url, session: session, status: status} = state
 
