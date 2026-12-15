@@ -290,15 +290,15 @@ defmodule AcmeClient.Poller do
 
     with {:ok, session, order} <- get_order_status(state) do
       set_logger_metadata(order)
-      key = session.account_key
 
       case AcmeClient.get_urls(session, order["authorizations"]) do
         {:ok, session, authorizations} ->
           Logger.debug("authorizations: #{inspect(authorizations)}")
+          %{accoount_key: account_key} = session
 
           responses =
             authorizations
-            |> Enum.map(fn {_url, auth} -> create_challenge_responses(auth, key) end)
+            |> Enum.map(fn {_url, auth} -> create_challenge_responses(auth, account_key) end)
             |> List.flatten()
             |> merge_challenge_responses()
             |> publish_challenge_responses(state.cb_mod)
@@ -693,13 +693,13 @@ defmodule AcmeClient.Poller do
   end
 
   @spec create_challenge_responses(map(), JOSE.JWK.t()) :: list(map())
-  def create_challenge_responses(authorization, key) do
+  def create_challenge_responses(authorization, account_key) do
     %{"identifier" => %{"type" => "dns", "value" => domain}} = authorization
 
     for challenge <- authorization["challenges"],
         # challenge["status"] in ["pending", "valid"],
         challenge["type"] == "dns-01" do
-      response = AcmeClient.dns_challenge_response(challenge["token"], key)
+      response = AcmeClient.dns_challenge_response(challenge["token"], account_key)
 
       challenge
       |> Map.take(["type", "token", "url"])
