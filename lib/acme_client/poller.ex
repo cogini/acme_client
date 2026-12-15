@@ -246,6 +246,7 @@ defmodule AcmeClient.Poller do
   # end
 
   # Convert order status to atom state
+  @spec order_status_to_state(map()) :: :pending | :ready | :processing | :valid | :invalid
   defp order_status_to_state(%{"status" => "pending"}), do: :pending
   defp order_status_to_state(%{"status" => "ready"}), do: :ready
   defp order_status_to_state(%{"status" => "processing"}), do: :processing
