@@ -514,52 +514,49 @@ defmodule AcmeClient.Poller do
     with {:ok, session, order} <- get_order_status(state) do
       set_logger_metadata(order)
 
-      {:noreply, %{state | session: session, order: order}, state.poll_interval}
+      Process.send_after(self(), :timeout, state.poll_interval)
+      {:noreply, %{state | session: session, order: order}}
     end
   end
 
   def handle_info(:timeout, %{status: :valid} = state) do
     Logger.info("#{state.status}, downloading certificate")
 
-    case get_order_status(state) do
-      {:ok, session, order} ->
-        set_logger_metadata(order)
+    with {:ok, session, order} <- get_order_status(state) do
+      set_logger_metadata(order)
 
-        case AcmeClient.get_object(session, order["certificate"]) do
-          {:ok, session, certificate} ->
-            Logger.info("certificate: #{certificate}")
+      case AcmeClient.get_object(session, order["certificate"]) do
+        {:ok, session, certificate} ->
+          Logger.info("certificate: #{certificate}")
 
-            case apply(state.cb_mod, :process_certificate, [order, certificate]) do
-              :ok ->
-                apply(state.cb_mod, :ack_order, [order])
+          case apply(state.cb_mod, :process_certificate, [order, certificate]) do
+            :ok ->
+              apply(state.cb_mod, :ack_order, [order])
 
-                Logger.warning("Stopping valid #{state.url}")
-                {:stop, :normal, state}
+              Logger.warning("Stopping valid #{state.url}")
+              {:stop, :normal, state}
 
-              err ->
-                Logger.error("Error running process_certificate: #{inspect(err)}")
-                {:noreply, %{state | session: session, order: order}, state.poll_interval}
-            end
+            err ->
+              Logger.error("Error running process_certificate: #{inspect(err)}")
+              {:noreply, %{state | session: session, order: order}, state.poll_interval}
+          end
 
-          {:error, session, :throttled} ->
-            Logger.warning("HTTP rate limited throttled")
+        {:error, session, :throttled} ->
+          Logger.warning("HTTP rate limited throttled")
 
-            {:noreply, %{state | session: session, order: order},
-             @rate_limit_times * state.poll_interval}
+          {:noreply, %{state | session: session, order: order},
+            @rate_limit_times * state.poll_interval}
 
-          {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
-            Logger.warning("HTTP rate limited /acme")
+        {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
+          Logger.warning("HTTP rate limited /acme")
 
-            {:noreply, %{state | session: session, order: order},
-             @rate_limit_times * state.poll_interval}
+          {:noreply, %{state | session: session, order: order},
+            @rate_limit_times * state.poll_interval}
 
-          err ->
-            Logger.error("Error reading certificate: #{inspect(err)}")
-            {:noreply, %{state | session: nil, order: order}, state.poll_interval}
-        end
-
-      other ->
-        other
+        err ->
+          Logger.error("Error reading certificate: #{inspect(err)}")
+          {:noreply, %{state | session: nil, order: order}, state.poll_interval}
+      end
     end
   end
 
