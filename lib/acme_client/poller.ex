@@ -494,14 +494,16 @@ defmodule AcmeClient.Poller do
           # }
           {:error, reason} ->
             Logger.error("Error finalizing: #{inspect(reason)}")
-            {:noreply, %{state | session: nil, order: order}, state.poll_interval}
+            Process.send_after(self(), :timeout, state.poll_interval)
+            {:noreply, %{state | session: nil, order: order}}
         end
       else
         err ->
           Logger.error("Error finalizing: #{inspect(err)}")
           apply(state.cb_mod, :handle_finalization_error, [order, err])
 
-          {:noreply, %{state | session: nil, order: order}, state.poll_interval}
+          Process.send_after(self(), :timeout, state.poll_interval)
+          {:noreply, %{state | session: nil, order: order}}
       end
     end
   end
