@@ -48,8 +48,8 @@ First, generate a cryptographic account key (`account_key`).
 ```
 
 The `account_key` is a struct (`JOSE.JWK.t()`). After generating it, save it as
-an application secret. The following functions convert the struct to and from a
-binary string.
+an application secret. The following utility functions convert the struct to and
+from a binary string.
 
 ```elixir
 # Convert key struct to string
@@ -70,7 +70,6 @@ The API returns the key identifier, `account_kid`, a URL on the server.
 {:ok, session} = AcmeClient.new_nonce(session)
 # Create a new account on the ACME service
 account_opts = [
-  account_key: account_key,
   contact: "mailto:jake@example.com",
   terms_of_service_agreed: true,
 ]
@@ -138,7 +137,7 @@ Next, create challenge responses from the order:
 
 The `authorizations` response looks like this:
 
-```
+```json
 [
   {"https://acme-staging-v02.api.letsencrypt.org/acme/authz-v3/9808703214",
    %{
@@ -186,6 +185,10 @@ The `authorizations` response looks like this:
    }}
 ]}
 ```
+
+The first response is for the wildcard domain `*.example.com` (indicated by `"wildcard" => true`),
+which only supports DNS validation (`"type" => "dns-01"`). The second response
+is for the base domain `example.com`, which supports both DNS and HTTP validations.
 
 This library supports two challenge response mechanisms, DNS and HTTP.
 
