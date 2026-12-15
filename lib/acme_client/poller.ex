@@ -751,6 +751,7 @@ defmodule AcmeClient.Poller do
     responses
   end
 
+  @spec get_domain(list(map())) :: binary()
   def get_domain(identifiers) do
     [domain | _rest] =
       for %{"type" => type, "value" => value} <- identifiers,
@@ -764,6 +765,7 @@ defmodule AcmeClient.Poller do
 
   def get_id(identifiers), do: get_domain(identifiers)
 
+  @spec set_logger_metadata(map()) :: :ok
   def set_logger_metadata(order) do
     metadata = Logger.metadata()
 
@@ -774,6 +776,10 @@ defmodule AcmeClient.Poller do
   end
 
   @doc "Get order, handling errors and state transition."
+  @spec get_order_status(map()) ::
+          {:ok, Session.t(), map()}
+          | {:noreply, map(), non_neg_integer()}
+          | {:stop, :normal, map()}
   def get_order_status(state) do
     %{url: url, session: session, status: status} = state
 
@@ -783,6 +789,7 @@ defmodule AcmeClient.Poller do
 
         case order_status_to_state(order) do
           ^status ->
+            # No change in status
             {:ok, session, order}
 
           new_status ->
