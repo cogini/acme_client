@@ -423,89 +423,86 @@ defmodule AcmeClient.Poller do
             end
         end
 
-        {:noreply, %{state | session: session, order: order}, state.poll_interval * 2}
+      Process.send_after(self(), :timeout, state.poll_interval * 2)
+      {:noreply, %{state | session: session, order: order}}
     end
   end
 
   def handle_info(:timeout, %{status: :ready = status} = state) do
     Logger.info("#{status}, finalizing order")
 
-    case get_order_status(state) do
-      {:ok, session, order} ->
-        set_logger_metadata(order)
+    with {:ok, session, order} <- get_order_status(state) do
+      set_logger_metadata(order)
 
-        finalize_url = order["finalize"]
-        domain = get_domain(order["identifiers"])
+      finalize_url = order["finalize"]
+      domain = get_domain(order["identifiers"])
 
-        with {:get_csr, {:ok, csr_pem}} <- {:get_csr, apply(state.cb_mod, :get_csr, [domain])},
-             {:from_pem, {:ok, csr}} <- {:from_pem, X509.CSR.from_pem(csr_pem)},
-             {:to_der, csr_der} <- {:to_der, X509.CSR.to_der(csr)},
-             {:json_encode, {:ok, json}} <-
-               {:json_encode, Jason.encode(%{csr: Base.url_encode64(csr_der)})} do
-          case AcmeClient.post_as_get(session, finalize_url, json) do
-            {:ok, session, %{status: 200}} ->
-              Logger.debug("CSR: #{json}")
-              Logger.info("Finalized order #{finalize_url}")
-              {:noreply, %{state | session: session, order: order}, 0}
+      with {:get_csr, {:ok, csr_pem}} <- {:get_csr, apply(state.cb_mod, :get_csr, [domain])},
+           {:from_pem, {:ok, csr}} <- {:from_pem, X509.CSR.from_pem(csr_pem)},
+           {:to_der, csr_der} <- {:to_der, X509.CSR.to_der(csr)},
+           {:json_encode, {:ok, json}} <-
+             {:json_encode, Jason.encode(%{csr: Base.url_encode64(csr_der)})} do
+        case AcmeClient.post_as_get(session, finalize_url, json) do
+          {:ok, session, %{status: 200}} ->
+            Logger.debug("CSR: #{json}")
+            Logger.info("Finalized order #{finalize_url}")
+            {:noreply, %{state | session: session, order: order}, 0}
 
-            {:error, session, :throttled} ->
-              Logger.warning("HTTP rate limited throttled")
+          {:error, session, :throttled} ->
+            Logger.warning("HTTP rate limited throttled")
 
-              {:noreply, %{state | session: session, order: order},
-               @rate_limit_times * state.poll_interval}
+            {:noreply, %{state | session: session, order: order},
+              @rate_limit_times * state.poll_interval}
 
-            {:error, session,
-             %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
-              Logger.warning("HTTP rate limited /acme")
+          {:error, session,
+            %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
+            Logger.warning("HTTP rate limited /acme")
 
-              {:noreply, %{state | session: session, order: order},
-               @rate_limit_times * state.poll_interval}
+            {:noreply, %{state | session: session, order: order},
+              @rate_limit_times * state.poll_interval}
 
-            {:error, _session,
-             %{status: 403, body: %{"type" => "urn:ietf:params:acme:error:orderNotReady"}}} ->
-              # "detail" => "Order's status (\"valid\") is not acceptable for finalization"
-              Logger.warning("Already finalized")
-              {:noreply, %{state | session: nil, order: order}, 0}
+          {:error, _session,
+            %{status: 403, body: %{"type" => "urn:ietf:params:acme:error:orderNotReady"}}} ->
+            # "detail" => "Order's status (\"valid\") is not acceptable for finalization"
+            Logger.warning("Already finalized")
+            {:noreply, %{state | session: nil, order: order}, 0}
 
-            {:error, session, reason} ->
-              Logger.error("Error finalizing: #{inspect(reason)}")
-              {:noreply, %{state | session: session, order: order}, state.poll_interval}
+          {:error, session, reason} ->
+            Logger.error("Error finalizing: #{inspect(reason)}")
+            {:noreply, %{state | session: session, order: order}, state.poll_interval}
 
-            # %{
-            #   "detail" =>
-            #     "Error finalizing order :: Rechecking CAA for \"*.example.com\" and 1 more identifiers failed. Refer to sub-problems for more information",
-            #   "status" => 403,
-            #   "subproblems" => [
-            #     %{
-            #       "detail" =>
-            #         "Error finalizing order :: While processing CAA for *.example.com: DNS problem: query timed out looking up CAA for example.com",
-            #       "identifier" => %{"type" => "dns", "value" => "*.example.com"},
-            #       "status" => 403,
-            #       "type" => "urn:ietf:params:acme:error:caa"
-            #     },
-            #     %{
-            #       "detail" =>
-            #       "Error finalizing order :: While processing CAA for example.com: DNS problem: query timed out looking up CAA for example.com",
-            #       "identifier" => %{"type" => "dns", "value" => "example.com"},
-            #       "status" => 403,
-            #       "type" => "urn:ietf:params:acme:error:caa"}
-            #   ],
-            #   "type" => "urn:ietf:params:acme:error:caa"
-            # }
-            {:error, reason} ->
-              Logger.error("Error finalizing: #{inspect(reason)}")
-              {:noreply, %{state | session: nil, order: order}, state.poll_interval}
-          end
-        else
-          err ->
-            Logger.error("Error finalizing: #{inspect(err)}")
-            apply(state.cb_mod, :handle_finalization_error, [order, err])
-
+          # %{
+          #   "detail" =>
+          #     "Error finalizing order :: Rechecking CAA for \"*.example.com\" and 1 more identifiers failed. Refer to sub-problems for more information",
+          #   "status" => 403,
+          #   "subproblems" => [
+          #     %{
+          #       "detail" =>
+          #         "Error finalizing order :: While processing CAA for *.example.com: DNS problem: query timed out looking up CAA for example.com",
+          #       "identifier" => %{"type" => "dns", "value" => "*.example.com"},
+          #       "status" => 403,
+          #       "type" => "urn:ietf:params:acme:error:caa"
+          #     },
+          #     %{
+          #       "detail" =>
+          #       "Error finalizing order :: While processing CAA for example.com: DNS problem: query timed out looking up CAA for example.com",
+          #       "identifier" => %{"type" => "dns", "value" => "example.com"},
+          #       "status" => 403,
+          #       "type" => "urn:ietf:params:acme:error:caa"}
+          #   ],
+          #   "type" => "urn:ietf:params:acme:error:caa"
+          # }
+          {:error, reason} ->
+            Logger.error("Error finalizing: #{inspect(reason)}")
             {:noreply, %{state | session: nil, order: order}, state.poll_interval}
         end
+      else
+        err ->
+          Logger.error("Error finalizing: #{inspect(err)}")
+          apply(state.cb_mod, :handle_finalization_error, [order, err])
 
-      other ->
-        other
+          {:noreply, %{state | session: nil, order: order}, state.poll_interval}
+      end
     end
   end
 
