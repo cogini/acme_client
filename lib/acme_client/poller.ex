@@ -767,16 +767,6 @@ defmodule AcmeClient.Poller do
 
   def get_id(identifiers), do: get_domain(identifiers)
 
-  @spec set_logger_metadata(map()) :: :ok
-  def set_logger_metadata(order) do
-    metadata = Logger.metadata()
-
-    if not Keyword.has_key?(metadata, :id) do
-      id = get_id(order["identifiers"])
-      Logger.metadata(Keyword.put(metadata, :id, id))
-    end
-  end
-
   @doc "Get order, handling errors and state transition."
   @spec get_order_status(map()) ::
           {:ok, Session.t(), map()} | {:noreply, map()} | {:stop, :normal, map()}
@@ -848,6 +838,16 @@ defmodule AcmeClient.Poller do
           # Logger.warning("#{domain} nameservers invalid: #{inspect(nameservers)}")
           {domain, :invalid}
         end
+    end
+  end
+
+  @spec set_logger_metadata(map()) :: :ok
+  def set_logger_metadata(order) do
+    metadata = Logger.metadata()
+
+    if not Keyword.has_key?(metadata, :id) do
+      id = get_id(order["identifiers"])
+      Logger.metadata(Keyword.put(metadata, :id, id))
     end
   end
 
