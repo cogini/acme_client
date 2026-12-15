@@ -563,20 +563,16 @@ defmodule AcmeClient.Poller do
     Logger.warning("#{status}, invalid order")
     %{url: url} = state
 
-    case get_order_status(state) do
-      {:ok, _session, order} ->
-        set_logger_metadata(order)
+    with {:ok, _session, order} <- get_order_status(state) do
+      set_logger_metadata(order)
 
-        Logger.debug("order: #{inspect(order)}")
+      Logger.debug("order: #{inspect(order)}")
 
-        apply(state.cb_mod, :invalid_order, [order])
+      apply(state.cb_mod, :invalid_order, [order])
 
-        Logger.warning("Stopping invalid #{url}")
+      Logger.warning("Stopping invalid #{url}")
 
-        {:stop, :normal, state}
-
-      other ->
-        other
+      {:stop, :normal, state}
     end
   end
 
