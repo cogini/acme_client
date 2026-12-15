@@ -511,14 +511,10 @@ defmodule AcmeClient.Poller do
   def handle_info(:timeout, %{status: :processing = status} = state) do
     Logger.info("#{status}, polling until status = 'valid'")
 
-    case get_order_status(state) do
-      {:ok, session, order} ->
-        set_logger_metadata(order)
+    with {:ok, session, order} <- get_order_status(state) do
+      set_logger_metadata(order)
 
-        {:noreply, %{state | session: session, order: order}, state.poll_interval}
-
-      other ->
-        other
+      {:noreply, %{state | session: session, order: order}, state.poll_interval}
     end
   end
 
