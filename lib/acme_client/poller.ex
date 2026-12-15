@@ -853,7 +853,7 @@ defmodule AcmeClient.Poller do
 
   # Backoff time for retrying after rate limiting, in ms
   @spec backoff(map()) :: non_neg_integer()
-  defp backoff(state) do
-    state.poll_interval * 2 + :rand.uniform(state.poll_interval)
+  defp backoff(%{poll_interval: interval}) do
+    interval * 2 + :rand.uniform(interval)
   end
 end
