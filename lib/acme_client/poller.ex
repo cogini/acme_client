@@ -130,6 +130,22 @@ defmodule AcmeClient.Poller do
 
   # alias AcmeClient.Telemetry
 
+  @doc """
+  Start a new poller process to handle the order.
+
+  Keyword list of arguments:
+    * `:identifiers` - List of identifiers for the order, used to name the process in the registry
+    * `:url` - Order URL from ACME server
+    * `:order` - Order data map
+    * `:cb_mod` - Name of callback module for project specific functions
+    * `:session` - AcmeClient session. Optional. If not provided, a new session will be created.
+
+    * `:challenge_responses` - Challenge responses. Optional.
+    * `:poll_interval` - How often to poll server for status, in ms. Optional. Default 60_000 ms
+    * `:valid_ns` - List of valid name servers for domain validation. Optional.
+      If empty, no validation is done.
+    * `:dns_opts` - Options for DNS lookups
+  """
   @spec start_link(keyword(), keyword()) :: GenServer.on_start()
   def start_link(args, opts \\ []) do
     [id | _rest] = args[:identifiers]
@@ -144,32 +160,52 @@ defmodule AcmeClient.Poller do
     log_args = Keyword.update(args, :session, nil, &(&1 && %{&1 | account_key: :redacted}))
     Logger.debug("#{__MODULE__}: init #{inspect(log_args)}")
 
+    # Order URL
     url = args[:url]
+
+    # Order data
+    order = args[:order]
+
+    # Challenge responses, optional
+    challenge_responses = args[:challenge_responses]
+
+    # How often to poll server for status, in ms
     poll_interval = args[:poll_interval] || @poll_interval
 
-    cb_mod = args[:cb_mod]
-    {:ok, cb_context} = apply(cb_mod, :init, [args])
+    # AcmeClient session, optional
+    session = args[:session]
 
+    # Name of callback module for project specific functions
+    cb_mod = args[:cb_mod]
+
+    # List of valid name servers for domain validation. Optional
+    # If empty, no validation is done.
     valid_ns = args[:valid_ns] || []
+
+    # TODO: unused?
+    dns_opts = args[:dns_opts] || []
+    # nameservers: [
+    #   {{8, 8, 8, 8}, 53},
+    #   {{8, 8, 4, 4}, 53}
+    # ]
+
+    # Initialize callback context from args
+    {:ok, cb_context} = apply(cb_mod, :init, [args])
 
     state = %{
       # parent: args[:parent],
-      # Basic wait time between cycles
       poll_interval: poll_interval,
       # AcmeClient session
-      session: args[:session],
-      # Callback module for project specific functions
+      session: session,
       cb_mod: cb_mod,
       cb_context: cb_context,
-      # Order URL
       url: url,
-      # Order data
-      order: args[:order],
-      # Order status
+      order: order,
+      # Initial order status
       status: :pending,
-      challenge_responses: args[:challenge_responses],
+      challenge_responses: challenge_responses,
       dns_records: false,
-      dns_opts: args[:dns_opts] || [],
+      dns_opts: dns_opts,
       valid_ns: valid_ns
     }
 
