@@ -208,7 +208,7 @@ defmodule AcmeClient.Poller do
     Logger.metadata(Keyword.put(Logger.metadata(), :url, url))
 
     # Spread out load from multiple polling processes
-    Process.send_after(self(), :timeout, :rand.uniform(poll_interval))
+    Process.send_after(self(), :poll, :rand.uniform(poll_interval))
 
     {:ok, state}
   end
@@ -221,60 +221,54 @@ defmodule AcmeClient.Poller do
 
   # def handle_continue(:spread, state) do
   #   # Spread out load from multiple polling processes
-  #   Process.send_after(self(), :timeout, :rand.uniform(poll_interval))
+  #   Process.send_after(self(), :poll, :rand.uniform(poll_interval))
   #   {:noreply, state}
   # end
-
-  # Convert order status to atom state
-  @spec order_status_to_state(map()) :: :pending | :ready | :processing | :valid | :invalid
-  defp order_status_to_state(%{"status" => "pending"}), do: :pending
-  defp order_status_to_state(%{"status" => "ready"}), do: :ready
-  defp order_status_to_state(%{"status" => "processing"}), do: :processing
-  defp order_status_to_state(%{"status" => "valid"}), do: :valid
-  defp order_status_to_state(%{"status" => "invalid"}), do: :invalid
 
   # Order objects are created in the "pending" state. Once all of the
   # authorizations listed in the order object are in the "valid" state, the
   # order transitions to the "ready" state.
 
   @impl true
-  def handle_info(:timeout, %{session: nil} = state) do
-    Logger.info("#{state.status}, creating session")
+  def handle_info(:poll, %{session: nil} = state) do
+    %{id: id} = state
+    Logger.info("#{id}: #{state.status}, creating session")
 
     case AcmeClient.create_session() do
       {:ok, session} ->
-        Logger.debug("Created ACME session")
-        Process.send_after(self(), :timeout, 0)
+        Logger.debug("#{id}: Created ACME session")
+        Process.send_after(self(), :poll, 0)
         {:noreply, %{state | session: session}}
 
       # Rate limited internally
       {:error, session, :throttled} ->
-        Logger.debug("HTTP rate limited nonce throttled")
-        Process.send_after(self(), :timeout, backoff(state))
+        Logger.debug("#{id}: HTTP rate limited nonce throttled")
+        Process.send_after(self(), :poll, backoff(state))
         {:noreply, %{state | session: session}}
 
       # Rate limited by server
-      {:error, %Tesla.Env{status: 429}} ->
-        Logger.warning("HTTP rate limited nonce")
-        Process.send_after(self(), :timeout, backoff(state))
+      {:error, %{status: 429}} ->
+        Logger.warning("#{id}: HTTP rate limited nonce")
+        Process.send_after(self(), :poll, backoff(state))
         {:noreply, state}
 
       {:error, reason} ->
-        Logger.error("Error creating ACME session: #{inspect(reason)}")
-        Process.send_after(self(), :timeout, state.poll_interval)
+        Logger.error("#{id}: Error creating ACME session: #{inspect(reason)}")
+        Process.send_after(self(), :poll, state.poll_interval)
         {:noreply, state}
     end
   end
 
-  def handle_info(:timeout, %{status: :pending, challenge_responses: nil} = state) do
-    Logger.info("#{state.status}, creating challenge responses")
+  def handle_info(:poll, %{status: :pending, challenge_responses: nil} = state) do
+    %{id: id} = state
+    Logger.info("#{id}: #{state.status}, creating challenge responses")
 
     with {:ok, session, order} <- get_order_status(state) do
       set_logger_metadata(order)
 
       case AcmeClient.get_urls(session, order["authorizations"]) do
         {:ok, session, authorizations} ->
-          Logger.debug("authorizations: #{inspect(authorizations)}")
+          Logger.debug("#{id}: authorizations: #{inspect(authorizations)}")
           %{account_key: account_key} = session
 
           responses =
@@ -284,35 +278,35 @@ defmodule AcmeClient.Poller do
             |> merge_challenge_responses()
             |> publish_challenge_responses(state.cb_mod)
 
-          Logger.debug("responses: #{inspect(responses)}")
+          Logger.debug("#{id}: responses: #{inspect(responses)}")
 
-          Process.send_after(self(), :timeout, 0)
+          Process.send_after(self(), :poll, 0)
           {:noreply, %{state | challenge_responses: responses, session: session}}
 
         {:error, :throttled} ->
-          Logger.warning("HTTP rate limited throttled")
-          Process.send_after(self(), :timeout, backoff(state))
+          Logger.warning("#{id}: HTTP rate limited throttled")
+          Process.send_after(self(), :poll, backoff(state))
           {:noreply, %{state | session: session}}
 
         {:error, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
-          Logger.warning("HTTP rate limited /acme")
-          Process.send_after(self(), :timeout, backoff(state))
+          Logger.warning("#{id}: HTTP rate limited /acme")
+          Process.send_after(self(), :poll, backoff(state))
           {:noreply, %{state | session: nil}}
 
         {:error, reason} ->
-          Logger.error("Error getting authorizations: #{inspect(reason)}")
-          Process.send_after(self(), :timeout, state.poll_interval)
+          Logger.error("#{id}: Error getting authorizations: #{inspect(reason)}")
+          Process.send_after(self(), :poll, state.poll_interval)
           {:noreply, %{state | session: nil}}
       end
     end
   end
 
   def handle_info(
-        :timeout,
-        %{status: :pending = status, challenge_responses: challenge_responses, dns_records: false} =
-          state
+        :poll,
+        %{status: :pending = status, challenge_responses: challenge_responses, dns_records: false} = state
       ) do
-    Logger.info("#{status}, polling until DNS ready")
+    %{id: id} = state
+    Logger.info("#{id}: #{status}, polling until DNS ready")
 
     results =
       for {_domain, responses} <- challenge_responses, response <- responses do
@@ -324,10 +318,10 @@ defmodule AcmeClient.Poller do
             txt_records = AcmeClient.dns_txt_records(host)
 
             if response_code in txt_records do
-              Logger.debug("DNS found #{host} #{response_code}")
+              Logger.debug("#{id}: DNS found #{host} #{response_code}")
               :ok
             else
-              Logger.debug("DNS not found #{host} #{response_code}")
+              Logger.debug("#{id}: DNS not found #{host} #{response_code}")
               :transient
             end
 
@@ -343,39 +337,39 @@ defmodule AcmeClient.Poller do
 
     cond do
       Enum.any?(results, fn result -> result == :permanent end) ->
-        Logger.warning("Stopping due to invalid NS")
+        Logger.warning("#{id}: Invalid NS, stopping")
         {:stop, :normal, state}
 
       Enum.all?(results, fn result -> result == :ok end) ->
-        Logger.info("All DNS found")
+        Logger.info("#{id}: All DNS found")
         # The session is generally invalid by the time the DNS records are
         # available, so trigger a refresh rather than getting an error
-        Process.send_after(self(), :timeout, 0)
+        Process.send_after(self(), :poll, 0)
         {:noreply, %{state | dns_records: true, session: nil}}
 
       true ->
-        Process.send_after(self(), :timeout, state.poll_interval)
+        Process.send_after(self(), :poll, state.poll_interval)
         {:noreply, state}
 
         # if apply(state.cb_mod, :valid_domain?, [domain, state.cb_context]) do
         # else
-        #   Logger.warning("Stopping invalid #{state.url}: domain is invalid")
+        #   Logger.warning("#{id}: Stopping invalid #{state.url}: domain is invalid")
         #  {:stop, :normal, state}
         # end
     end
   end
 
   def handle_info(
-        :timeout,
+        :poll,
         %{status: :pending, challenge_responses: challenge_responses, dns_records: true} = state
       ) do
-    Logger.info("#{state.status}, processing challenges")
+    %{id: id} = state
+    Logger.info("#{id}: #{state.status}, processing challenges")
 
     # Poll until status is "ready"
     with {:ok, session, order} <- get_order_status(state) do
       set_logger_metadata(order)
 
-      # Logger.debug("challenge_responses: #{inspect(challenge_responses)}")
       session =
         for {_domain, responses} <- challenge_responses,
             response <- responses,
@@ -405,13 +399,14 @@ defmodule AcmeClient.Poller do
             end
         end
 
-      Process.send_after(self(), :timeout, state.poll_interval * 2)
+      Process.send_after(self(), :poll, state.poll_interval * 2)
       {:noreply, %{state | session: session, order: order}}
     end
   end
 
-  def handle_info(:timeout, %{status: :ready = status} = state) do
-    Logger.info("#{status}, finalizing order")
+  def handle_info(:poll, %{status: :ready = status} = state) do
+    %{id: id} = state
+    Logger.info("#{id}: #{status}, finalizing order")
 
     with {:ok, session, order} <- get_order_status(state) do
       set_logger_metadata(order)
@@ -427,30 +422,30 @@ defmodule AcmeClient.Poller do
         case AcmeClient.post_as_get(session, finalize_url, json) do
           {:ok, session, %{status: 200}} ->
             Logger.debug("CSR: #{json}")
-            Logger.info("Finalized order #{finalize_url}")
-            Process.send_after(self(), :timeout, 0)
+            Logger.info("#{id}: Finalized order #{finalize_url}")
+            Process.send_after(self(), :poll, 0)
             {:noreply, %{state | session: session, order: order}}
 
           {:error, session, :throttled} ->
-            Logger.warning("HTTP rate limited throttled")
-            Process.send_after(self(), :timeout, backoff(state))
+            Logger.warning("#{id}: HTTP rate limited throttled")
+            Process.send_after(self(), :poll, backoff(state))
             {:noreply, %{state | session: session, order: order}}
 
           {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
-            Logger.warning("HTTP rate limited /acme")
-            Process.send_after(self(), :timeout, backoff(state))
+            Logger.warning("#{id}: HTTP rate limited /acme")
+            Process.send_after(self(), :poll, backoff(state))
             {:noreply, %{state | session: session, order: order}}
 
           {:error, _session,
            %{status: 403, body: %{"type" => "urn:ietf:params:acme:error:orderNotReady"}}} ->
             # "detail" => "Order's status (\"valid\") is not acceptable for finalization"
-            Logger.warning("Already finalized")
-            Process.send_after(self(), :timeout, 0)
+            Logger.warning("#{id}: Already finalized")
+            Process.send_after(self(), :poll, 0)
             {:noreply, %{state | session: nil, order: order}}
 
           {:error, session, reason} ->
-            Logger.error("Error finalizing: #{inspect(reason)}")
-            Process.send_after(self(), :timeout, state.poll_interval)
+            Logger.error("#{id}: Error finalizing: #{inspect(reason)}")
+            Process.send_after(self(), :poll, state.poll_interval)
             {:noreply, %{state | session: session, order: order}}
 
           # %{
@@ -475,92 +470,95 @@ defmodule AcmeClient.Poller do
           #   "type" => "urn:ietf:params:acme:error:caa"
           # }
           {:error, reason} ->
-            Logger.error("Error finalizing: #{inspect(reason)}")
-            Process.send_after(self(), :timeout, state.poll_interval)
+            Logger.error("#{id}: Error finalizing: #{inspect(reason)}")
+            Process.send_after(self(), :poll, state.poll_interval)
             {:noreply, %{state | session: nil, order: order}}
         end
       else
         err ->
-          Logger.error("Error finalizing: #{inspect(err)}")
+          Logger.error("#{id}: Error finalizing: #{inspect(err)}")
           apply(state.cb_mod, :handle_finalization_error, [order, err])
 
-          Process.send_after(self(), :timeout, state.poll_interval)
+          Process.send_after(self(), :poll, state.poll_interval)
           {:noreply, %{state | session: nil, order: order}}
       end
     end
   end
 
-  def handle_info(:timeout, %{status: :processing = status} = state) do
-    Logger.info("#{status}, polling until status = 'valid'")
+  def handle_info(:poll, %{status: :processing = status} = state) do
+    %{id: id} = state
+    Logger.info("#{id}: #{status}, polling until status = 'valid'")
 
     with {:ok, session, order} <- get_order_status(state) do
       set_logger_metadata(order)
 
-      Process.send_after(self(), :timeout, state.poll_interval)
+      Process.send_after(self(), :poll, state.poll_interval)
       {:noreply, %{state | session: session, order: order}}
     end
   end
 
-  def handle_info(:timeout, %{status: :valid} = state) do
-    Logger.info("#{state.status}, downloading certificate")
+  def handle_info(:poll, %{status: :valid} = state) do
+    %{id: id} = state
+    Logger.info("#{id}: #{state.status}, downloading certificate")
 
     with {:ok, session, order} <- get_order_status(state) do
       set_logger_metadata(order)
 
       case AcmeClient.get_object(session, order["certificate"]) do
         {:ok, session, certificate} ->
-          Logger.info("certificate: #{certificate}")
+          Logger.info("#{id}: certificate: #{certificate}")
 
           case apply(state.cb_mod, :process_certificate, [order, certificate]) do
             :ok ->
               apply(state.cb_mod, :ack_order, [order])
 
-              Logger.warning("Stopping valid #{state.url}")
+              Logger.warning("Stopping: #{state.url}")
               {:stop, :normal, state}
 
             err ->
-              Logger.error("Error running process_certificate: #{inspect(err)}")
-              Process.send_after(self(), :timeout, state.poll_interval)
+              Logger.error("#{id}: Error running process_certificate: #{inspect(err)}")
+              # TODO: retry or stop?
+              Process.send_after(self(), :poll, state.poll_interval)
               {:noreply, %{state | session: session, order: order}}
           end
 
         {:error, session, :throttled} ->
-          Logger.warning("HTTP rate limited throttled")
-          Process.send_after(self(), :timeout, backoff(state))
+          Logger.warning("#{id}: HTTP rate limited throttled")
+          Process.send_after(self(), :poll, backoff(state))
           {:noreply, %{state | session: session, order: order}}
 
         {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
-          Logger.warning("HTTP rate limited /acme")
-          Process.send_after(self(), :timeout, backoff(state))
+          Logger.warning("#{id}: HTTP rate limited /acme")
+          Process.send_after(self(), :poll, backoff(state))
           {:noreply, %{state | session: session, order: order}}
 
         err ->
-          Logger.error("Error reading certificate: #{inspect(err)}")
-          Process.send_after(self(), :timeout, state.poll_interval)
+          Logger.error("#{id}: Error reading certificate: #{inspect(err)}")
+          Process.send_after(self(), :poll, state.poll_interval)
           {:noreply, %{state | session: nil, order: order}}
       end
     end
   end
 
-  def handle_info(:timeout, %{status: :invalid = status} = state) do
-    Logger.warning("#{status}, invalid order")
-    %{url: url} = state
+  def handle_info(:poll, %{status: :invalid = status} = state) do
+    %{id: id, url: url} = state
+    Logger.warning("#{id}: #{status}, invalid order #{url}")
 
     with {:ok, _session, order} <- get_order_status(state) do
       set_logger_metadata(order)
 
-      Logger.debug("order: #{inspect(order)}")
+      Logger.debug("#{id}: order: #{inspect(order)}")
 
       apply(state.cb_mod, :invalid_order, [order])
 
-      Logger.warning("Stopping invalid #{url}")
-
+      Logger.warning("#{id}: Stopping invalid #{url}")
       {:stop, :normal, state}
     end
   end
 
   def handle_info(message, state) do
-    Logger.warning("Unexpected message #{inspect(message)}")
+    %{id: id} = state
+    Logger.warning("#{id}: Unexpected message #{inspect(message)}")
     {:noreply, state}
   end
 
@@ -734,24 +732,10 @@ defmodule AcmeClient.Poller do
     responses
   end
 
-  @spec get_domain(list(map())) :: binary()
-  def get_domain(identifiers) do
-    [domain | _rest] =
-      for %{"type" => type, "value" => value} <- identifiers,
-          type == "dns",
-          not String.starts_with?(value, "*.") do
-        value
-      end
-
-    domain
-  end
-
-  def get_id(identifiers), do: get_domain(identifiers)
-
   @doc "Get order, handling errors and state transition."
   @spec get_order_status(map()) :: {:ok, Session.t(), map()} | {:noreply, map()}
   def get_order_status(state) do
-    %{url: url, session: session, status: status} = state
+    %{id: id, url: url, session: session, status: status} = state
 
     case AcmeClient.get_object(session, url) do
       {:ok, session, order} ->
@@ -763,30 +747,29 @@ defmodule AcmeClient.Poller do
             {:ok, session, order}
 
           new_status ->
-            Logger.info("Transition from #{inspect(status)} to #{inspect(new_status)}")
-            Process.send_after(self(), :timeout, 0)
+            Logger.info("#{id}: Transition from status #{status} to #{new_status}")
+            Process.send_after(self(), :poll, 0)
             {:noreply, %{state | status: new_status, order: order, session: session}}
         end
 
       {:error, session, :throttled} ->
-        Logger.warning("HTTP rate limited throttled")
-        Process.send_after(self(), :timeout, backoff(state))
+        Logger.warning("#{id}: HTTP rate limited throttled")
+        Process.send_after(self(), :poll, backoff(state))
         {:noreply, %{state | session: session}}
 
       {:error, session, %{status: 429, body: %{"detail" => "Rate limit for '/acme' reached"}}} ->
-        Logger.warning("HTTP rate limited /acme")
-        Process.send_after(self(), :timeout, backoff(state))
+        Logger.warning("#{id}: HTTP rate limited /acme")
+        Process.send_after(self(), :poll, backoff(state))
         {:noreply, %{state | session: session}}
 
-      {:error, session,
+      {:error, _session,
        %{status: 404, body: %{"type" => "urn:ietf:params:acme:error:malformed"} = body}} ->
-        Logger.warning("Order not found for #{url} #{inspect(body["detail"])}")
-        Process.send_after(self(), :timeout, state.poll_interval)
-        {:noreply, %{state | session: session}}
+        Logger.warning("#{id}: Order not found for #{url}: #{inspect(body["detail"])}")
+        {:stop, :normal, state}
 
       err ->
         Logger.error("Error getting order: #{inspect(err)}")
-        Process.send_after(self(), :timeout, state.poll_interval)
+        Process.send_after(self(), :poll, state.poll_interval)
         {:noreply, %{state | session: nil}}
     end
   end
@@ -821,6 +804,29 @@ defmodule AcmeClient.Poller do
     end
   end
 
+  # Convert order status to atom state
+  @spec order_status_to_state(map()) :: :pending | :ready | :processing | :valid | :invalid
+  defp order_status_to_state(%{"status" => "pending"}), do: :pending
+  defp order_status_to_state(%{"status" => "ready"}), do: :ready
+  defp order_status_to_state(%{"status" => "processing"}), do: :processing
+  defp order_status_to_state(%{"status" => "valid"}), do: :valid
+  defp order_status_to_state(%{"status" => "invalid"}), do: :invalid
+
+  # Convert identifiers to a single value for process naming and logging
+  @spec identifiers_to_value(binary() | map() | list()) :: binary()
+  defp identifiers_to_value(identifiers) when is_binary(identifiers), do: identifiers
+  defp identifiers_to_value(%{"type" => "dns", "value" => value}), do: value
+  defp identifiers_to_value(identifiers) when is_list(identifiers) do
+    identifiers
+    |> List.first()
+    |> identifier_to_value()
+  end
+  
+  # Extract identifier value
+  @spec identifier_to_value(binary() | map()) :: binary()
+  defp identifier_to_value(%{"type" => "dns", "value" => value}), do: value
+  defp identifier_to_value(value) when is_binary(value), do: value
+
   @spec set_logger_metadata(map()) :: :ok
   def set_logger_metadata(order) do
     metadata = Logger.metadata()
@@ -829,6 +835,20 @@ defmodule AcmeClient.Poller do
       id = get_id(order["identifiers"])
       Logger.metadata(Keyword.put(metadata, :id, id))
     end
+  end
+
+  def get_id(identifiers), do: get_domain(identifiers)
+
+  @spec get_domain(list(map())) :: binary()
+  def get_domain(identifiers) do
+    [domain | _rest] =
+      for %{"type" => type, "value" => value} <- identifiers,
+          type == "dns",
+          not String.starts_with?(value, "*.") do
+        value
+      end
+
+    domain
   end
 
   # Backoff time for retrying after rate limiting, in ms
