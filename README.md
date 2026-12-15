@@ -41,7 +41,7 @@ call.
 
 In order to make API calls, you need an account on the ACME service.
 
-First, generate a cryptographic account key (`account_key`). 
+First, generate a cryptographic account key (`account_key`).
 
 ```elixir
 {:ok, account_key} = AcmeClient.generate_account_key()
@@ -79,7 +79,7 @@ session_opts = [
 %{url: account_kid} = account
 ```
 
-Safe the `account_kid` URL as a config parameter for your app, e.g., in the app
+Save the `account_kid` URL as a config parameter for your app, e.g., in the app
 environment.
 
 
