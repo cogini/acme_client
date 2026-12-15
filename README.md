@@ -239,6 +239,8 @@ Write the challenge responses to a file, e.g., `/var/lib/foo/acme-client/http_ch
 {
   "HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4": "HlCVDL_pvaxRQCnRPuo1Ho3BB2TLVUdtpF1Eq1w1yO4.n044yF8YRKXAnnngt4DzcvUvIN-Wqqn_QtnEhxwGK7g"
 }
+```
+
 Add `AcmeClient.Plug` to your Phoenix Endpoint, specifying the path to the file:
 
 ```elixir
