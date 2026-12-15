@@ -374,7 +374,8 @@ defmodule AcmeClient.Poller do
         {:noreply, %{state | dns_records: true, session: nil}}
 
       true ->
-        {:noreply, state, state.poll_interval}
+        Process.send_after(self(), :timeout, state.poll_interval)
+        {:noreply, state}
 
         # if apply(state.cb_mod, :valid_domain?, [domain, state.cb_context]) do
         # else
@@ -813,11 +814,13 @@ defmodule AcmeClient.Poller do
       {:error, session,
        %{status: 404, body: %{"type" => "urn:ietf:params:acme:error:malformed"} = body}} ->
         Logger.warning("Order not found for #{url} #{inspect(body["detail"])}")
-        {:noreply, %{state | session: session}, state.poll_interval}
+        Process.send_after(self(), :timeout, state.poll_interval)
+        {:noreply, %{state | session: session}}
 
       err ->
         Logger.error("Error getting order: #{inspect(err)}")
-        {:noreply, %{state | session: nil}, state.poll_interval}
+        Process.send_after(self(), :timeout, state.poll_interval)
+        {:noreply, %{state | session: nil}}
     end
   end
 
