@@ -289,8 +289,7 @@ defmodule AcmeClient.Poller do
   def handle_info(:timeout, %{status: :pending, challenge_responses: nil} = state) do
     Logger.info("#{state.status}, creating challenge responses")
 
-    case get_order_status(state) do
-      {:ok, session, order} ->
+    with {:ok, session, order} <- get_order_status(state) do
         set_logger_metadata(order)
         key = session.account_key
 
@@ -322,8 +321,6 @@ defmodule AcmeClient.Poller do
             {:noreply, %{state | session: nil}, state.poll_interval}
         end
 
-      other ->
-        other
     end
   end
 
